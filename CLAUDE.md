@@ -28,7 +28,7 @@
 
 | 场景触发 | 读哪个 |
 |---|---|
-| **做「单元格可编辑」的表格——标准样式在文档第 7 节，照抄即可**（ve-table 列表页、单元格内嵌下拉/时间选择、表格高度塌缩、列设置 SetColums）；**单元格内嵌下拉点击后整格上移/文字被裁——看第 8 节**（内嵌控件的列不能开 overflow） | `.claude\knowledge\ve-table-and-list.md` |
+| **做「单元格可编辑」的表格——标准样式在文档第 7 节，照抄即可**（ve-table 列表页、单元格内嵌下拉/时间选择、表格高度塌缩、列设置 SetColums）；**表格高度贴不到视口底/分页器不可见（固定扣除值换环境失效）、弹窗固定 max-height 空白行/高度跳变/底部溢出、长文本换行撑破固定高度——看第 9 节**（高度一律 DOM 实测，不写死扣除值）；**单元格内嵌下拉点击后整格上移/文字被裁——看第 8 节**（内嵌控件的列不能开 overflow） | `.claude\knowledge\ve-table-and-list.md` |
 | **列表页要做搜索/高级搜索/常用场景——一律用后端场景搜索：`Scene` + `SearchForm` 全局组件 + `$search`/`$advancedSearch`，条件走 `scenedata`/`searchdata` 由后端 `getAllFilter()` 转 SQL；**不要自己写 el-form 拼 SearchPojo**（字段硬编码必失效），先读再动手 | `.claude\knowledge\list-page-search.md` |
 | 附件上传/预览/下载、字段级单文件反向关联附件 | `.claude\knowledge\file-upload-preview.md` |
 | 云打印 printWebBill、锐浪 Grid++Report 报文、打印次数 | `.claude\knowledge\cloud-print.md` |

@@ -401,3 +401,84 @@ ellipsis: item.overflow && NO_ELLIPSIS_COLUMNS.indexOf(item.itemcode) == -1 ? { 
 ```
 
 **排查顺序**：先看该列 `overflow` 是否开着（本节 · `scrollTop` 位移），再看行盒是否被撑高（vertical-align）。两者都表现为"文字被裁"，但成因和修法不同。
+
+---
+
+## 9. 表格高度两坑：主列表贴不到视口底 / 弹窗固定 max-height 空白行·高度跳变·底部溢出——**高度一律 DOM 实测，不写死扣除值**（2026-12-01 mf-indweb-pcb D05M07B1PCB 实测）
+
+> 参考实现：`0-Web_Code\mf-vue2\mfomsweb\mf-indweb-pcb\src\views\modules\D05\D05M07B1PCB\` 下 `components/tableTh.vue`（fitTableHeight）、`index.vue`（fitPageHeight）、`components/quickDialog.vue`（fitQuickTableHeight）。
+> 共同教训：**凡是按「视口减固定像素」推算的高度，换部署形态必失效**——高度永远在 mounted 后实测 DOM 位置，不要算顶栏账。
+
+### ① 主列表高度贴不到视口底 / 分页器不可见——固定扣除值随部署形态失效
+
+- **现象**：主列表 max-height 按 `window.innerHeight - 固定值` 推算（先后试过 -160/-185/-230），分页器要么被盖住、要么列表底部离视口底留一大段空白；每换一个环境数字就失效，反复调都对不齐。
+- **根因**：推算式里扣除的「顶栏实高、微前端主应用头部、主应用底部 tab 37px」**全部随部署形态变化**——同一页面在微前端（有 37px 底部 tab）和独立部署 dist（无 tab）里表现不同，顶栏结构（两行下拉 vs 一行）也会变。§3 的 `window.innerHeight-160`、WIP 老页面 D05M05P2 的 `calc(100vh - 105px - 37px)` 都是「在它们的环境里恰好对」的写死值，**跨环境复用页面时不能照抄**，要按本节实测法改写。
+- **解法**（DOM 实测，自适应一切环境）：mounted 里 `$nextTick` 实测 + `resize` 监听（beforeDestroy 移除）：
+
+```js
+mounted() {
+  this.$nextTick(() => { this.fitTableHeight(); });
+  window.addEventListener("resize", this.fitTableHeight);
+},
+beforeDestroy() {
+  window.removeEventListener("resize", this.fitTableHeight);
+},
+```
+
+```js
+// 表格 max-height：视口 - 表格顶部真实位置 - 分页行约36 - 余量4
+// ref 挂在组件上（$refs.tableTh 是 ve-table 组件），量 $el
+fitTableHeight() {
+  var el = this.$refs.tableTh;
+  if (!el || !el.$el) return;
+  var h = window.innerHeight - el.$el.getBoundingClientRect().top - 40;
+  this.tableMaxHeightPx = h > 300 ? h : 300;   // data 初始兜底 600
+}
+```
+
+```js
+// page-container / 左右面板同法：视口 - 容器顶部真实位置 - 余量4
+// ref 挂在普通元素上，直接量
+fitPageHeight() {
+  var el = this.$refs.pageContainer;
+  if (!el) return;
+  var h = window.innerHeight - el.getBoundingClientRect().top - 4;
+  this.pageHeight = h > 300 ? h : 300;
+}
+```
+
+- 当前部署形态主应用底部无 tab，故不扣 37；**若在有底部 tab 的微前端环境用，把 40 改成 77（37+40）**——只需改这一处常量，实测框架不变。
+- **配套坑**：按「表头 + 首行 offsetHeight」实测时，若首行恰好是单行文本，其他多行文本的行会更高、实测值偏小——必须配合下面 ② 的 ellipsis 固定行高，实测才准。
+
+### ② 弹窗列表固定 max-height：空白行 / 高度跳变 / 底部溢出——三件套缺一不可
+
+- **现象 A**：数据不满每页条数时，固定 max-height（380）底部多出空白占位行（开虚拟滚动后容器高度 = max-height，§6①，内容不满全是空白）。
+- **现象 B**：为修 A 改成「按实际行数收敛 max-height」后，搜索结果只有 2 条时表格跟着变短、高度跳变——业务要求固定显示一页（10 条）的高度。
+- **现象 C**：固定为「表头高 + 10×首行行高」后，长文本列（长货品规格/名称）自动换行撑高行至 2-3 行，10 行实际内容高远超固定值，**表格底部溢出弹窗**——ve-table 虚拟滚动按固定行高算 viewport，行高不齐时 max-height 管不住实际渲染高度。
+- **解法**（三件套，缺一不可）：
+
+1. **max-height 固定为「表头高 + 每页条数 × 行高」**：DOM 实测并缓存，不随 `list.length` 收缩。数据渲染后 `$nextTick` 调用：
+
+```js
+// data: quickMaxHeight: 380, quickRowH: 0, quickHeaderH: 0   // 后两个是实测缓存
+fitQuickTableHeight() {
+  var table = this.$refs.tableTh;
+  if (!table || !table.$el) return;
+  var firstRow = table.$el.querySelector(".ve-table-body-tr");
+  var header = table.$el.querySelector(".ve-table-header");
+  if (firstRow) this.quickRowH = firstRow.offsetHeight || 31;
+  if (header) this.quickHeaderH = header.offsetHeight || 40;
+  if (!this.quickRowH) { this.quickMaxHeight = 380; return; }  // 空数据沿用上次缓存，无缓存兜底 380
+  this.quickMaxHeight = (this.quickHeaderH || 40) + 10 * this.quickRowH + 2;  // 10 = PageSize
+}
+```
+
+2. **长文本列按列配置开 ellipsis**（与主列表 initTable 同款）——行高恒定单行，超出省略号 + title 悬停提示，固定高度才准：
+
+```js
+ellipsis: item.overflow ? { showTitle: true } : false,
+```
+
+3. **数据超过每页条数时表格内部滚动**（max-height 天然兜底，不用额外处理）。
+
+> 与 §8 不矛盾：§8 禁 ellipsis 的是**单元格内嵌可编辑控件**的列（防整格上移）；纯展示的长文本列照开 ellipsis，两位列配置互不影响。
