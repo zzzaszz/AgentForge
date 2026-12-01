@@ -88,6 +88,7 @@ this.$options.filters.dateFormats(x)               // ✓ 内部是 new Date(x)�
 - [ ] 要用的**表名 / 字段名 / 组件名**，去实际代码或数据库核对——**不信文档、不信直觉**
       （本周 3 处表名文档写错：`Qms_Eightd`→`Qms_EightD`、`Qms_Spc`→`Qms_SpcPoint/Sample`、`SourceType`→`sourcetype`）
 - [ ] 有没有现成的工具函数 / 组件能复用（`utils/tools.js`、`@/components`）？不要重复造
+- [ ] **在工作区根目录（D:\0-caoshi）不用裸 Glob / 全树 Glob**：34+ 个 node_modules 即便被 `.ignore` 忽略也要逐个 readdir，实测 20 秒超时。Glob/Grep 一律传 `path` 缩小到具体仓库/子目录
 
 ### 写"刷新 / 同步"逻辑时
 

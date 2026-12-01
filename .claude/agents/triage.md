@@ -24,7 +24,8 @@ tools: Read, Grep, Glob
 | Vue3 或 pad 端（`web3/**`）页面/看板/图表/类型检查 | `vue3-fe` |
 | Java 后端接口、MyBatis mapper SQL、领域计算口径（`0-SvcCode/**`） | `java-be` |
 | 产出可点击 HTML 原型、演示页、给业务/前端讲解用的页面 | `proto-builder` |
-| 构建验证、`git add/commit/push`、「推送」「提交」「构建一下」 | `repo-shipper` |
+| 构建验证、「构建一下」「跑个 build」 | `repo-shipper`（仅构建验证） |
+| `git add/commit/push`、「推送」「提交」 | **主会话直接执行，不派任何子代理**（CLAUDE.md Git 规则第 5 条，2026-11-18 确认） |
 | 「记一下」「写进文档」「固化成标准」「以此样式为准」 | `knowledge-keeper` |
 | 仅为查证事实、定位原因、解释计算口径，且不要求修改 | 本 Agent 直接给结论，不改代码 |
 

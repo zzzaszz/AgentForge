@@ -29,6 +29,7 @@ runtimes/
 
 # Claude 临时目录
 tmpclaude-*-cwd/
+.playwright-mcp/
 
 # 大体积二进制/压缩包
 *.exe

@@ -12,17 +12,13 @@ tools: Read, Write, Edit, Grep, Glob, Bash
 
 ## 现有主题文件
 
-| 文件 | 覆盖 |
-|---|---|
-| `ve-table-and-list.md` | ve-table 列表页、单元格可编辑（第 7 节为标准样式）、内嵌下拉/时间选择、高度塌缩、列设置 SetColums |
-| `card-corner-badge.md` | 卡片右上角状态斜角标 |
-| `vue2-form-save.md` | E09 系列 `formEdit.vue` 子表保存、`getParam` |
-| `file-upload-preview.md` | 附件上传/预览/下载、字段级单文件反向关联 |
-| `cloud-print.md` | 云打印 `printWebBill`、锐浪报文、打印次数 |
-| `cloud-print-subreport-case.md` | 子表打印不出来 / 只有表头没有行（E09M06B1 各版本对照） |
-| `lessons-and-pitfalls.md` | 动手前检查清单、返工复盘 |
+**不要维护、也不要信任任何手工文件清单**——本节此前维护的文件表曾长期失同步（实际 15 个文件只登记了 7 个），已于 2026-12-01 删除。索引只保留 `.claude\CLAUDE.md` 专项知识触发表这一处。
 
-**先查是否已有对应文件**：命中就**更新**它，不要新建重复文件。确实是新主题才新建，并同步在 `.claude\CLAUDE.md` 的「专项知识」触发表里加一行。
+动手前先 `ls .claude/knowledge/` 看实际文件列表：
+
+- 命中已有主题就**更新**它，不要新建重复文件。
+- 确实是新主题才新建，并同步在 `.claude\CLAUDE.md` 的「专项知识」触发表里加一行。
+- 不在本文件或其他任何地方再复制第二份清单。
 
 ## 沉淀标准：什么该写，什么不该写
 

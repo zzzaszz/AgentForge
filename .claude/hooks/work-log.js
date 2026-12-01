@@ -13,6 +13,10 @@
  *
  *   取后即删，因此同一个请求只会落一行，天然去重；也不依赖 prompt_id 字段。
  *
+ * 残留清理：会话中断/崩溃会留下永远不被 Stop 消费的暂存（2026-12-01 实测攒了 28 个）。
+ * 每次 UserPromptSubmit 时顺带清扫 .state 里 mtime 超过 MAX_AGE_MS 的暂存文件；
+ * 当前会话自己的过期暂存由 onStop 开头的既有逻辑处理。
+ *
  * 结果列（「结果」）不取回复首行：回复常以 `## 结论` 这类 markdown 标题开头，
  * 直接取首行只会记成标题本身。见 resultOf()——剥离行首标记与行内符号、
  * 跳过剥离后 ≤8 字的短标题，改取标题下的正文。
@@ -208,6 +212,24 @@ function scopeOf(cwd) {
 function statePath(sessionId) {
   const safe = String(sessionId || "unknown").replace(/[^A-Za-z0-9_-]/g, "_");
   return path.join(STATE_DIR, `${safe}.json`);
+}
+
+/** 清扫中断会话残留的暂存文件（当前会话自己的由 onStop 处理，这里只管别人留下的） */
+function sweepStaleStates() {
+  let names = [];
+  try {
+    names = fs.readdirSync(STATE_DIR);
+  } catch (e) {
+    return;
+  }
+  const now = Date.now();
+  for (const n of names) {
+    if (!n.endsWith(".json")) continue;
+    const f = path.join(STATE_DIR, n);
+    try {
+      if (now - fs.statSync(f).mtimeMs > MAX_AGE_MS) fs.unlinkSync(f);
+    } catch (e) {}
+  }
 }
 
 /* ---------- 用量统计（回读 transcript） ---------- */
@@ -524,6 +546,7 @@ function onUserPromptSubmit(d) {
   }
 
   fs.mkdirSync(STATE_DIR, { recursive: true });
+  sweepStaleStates();
   fs.writeFileSync(
     statePath(d.session_id),
     JSON.stringify({ prompt: msg, cwd: d.cwd || "", ts: Date.now(), tp, off }),
