@@ -448,7 +448,36 @@ fitPageHeight() {
 ```
 
 - 当前部署形态主应用底部无 tab，故不扣 37；**若在有底部 tab 的微前端环境用，把 40 改成 77（37+40）**——只需改这一处常量，实测框架不变。
+- **分支判定先看主应用，别凭上次印象抄**（2026-12-05 D91M01B1Mat 第二次返工教训）：标准版主应用 `web3/mf-omsweb` 布局是 NavBar + TagsView（顶部页签）+ AppMain，**无底部 tab**，标准版页面一律用 40/4；77/41 的「有 tab」口径来自行业版 mf-indweb-pcb 实测环境。879c47c 曾把 77/41 错套到标准版 D91M01B1Mat，分页器悬空 41px。抄常量前先确认目标页面挂在哪个主应用下。
 - **配套坑**：按「表头 + 首行 offsetHeight」实测时，若首行恰好是单行文本，其他多行文本的行会更高、实测值偏小——必须配合下面 ② 的 ellipsis 固定行高，实测才准。
+
+### ①-补 左侧分组树列表页：容器/分组树/表格三处高度一次实测派生——**「分组高度」照抄本节**（2026-12-05 mf-stdweb-goods D91M01B1/D91M01B1Mat 实测）
+
+> 参考实现：`0-Web_Code\mf-vue2\mfomsweb\mf-stdweb-goods\src\views\modules\D91\D91M01B1Mat\index.vue`（树上方带关键字搜索框，扣 78）、`D91M01B1\index.vue`（无搜索框，扣 34）。列表页带左侧分组树时，高度按本节照抄。
+
+- **现象**：分组树写死 `height: 80vh`、容器写死 `calc(100vh - 105px - 37px)`，树未贴到页面最下方，树底与视口底之间留一段空白——vh/calc 写死值既不扣树上方实际占位（导航+页签+ListHeader+分组标题），也不随容器联动，两套写死口径互不一致。
+- **解法**：index.vue 一处 `fitPageHeight` 实测，派生容器与树两个高度（mounted `$nextTick` 首测 + `resize` 监听、beforeDestroy 移除；高度与树数据无关，不等异步加载）：
+
+```js
+// 容器（含分组树+表格+分页器）：视口 - 容器顶部真实位置 - 余量4（标准版无底部tab，不扣37）
+fitPageHeight() {
+  var el = this.$refs.pageContainer;
+  if (!el) return;
+  var h = window.innerHeight - el.getBoundingClientRect().top - 4;
+  this.pageHeight = h > 300 ? h : 300;
+  var th = this.pageHeight - 34;   // 树上方仅分组标题30+余量4 → 扣34（D91M01B1）
+  //                                树上方还有关键字搜索框44 → 扣78（30+44+4，D91M01B1Mat）
+  this.treeHeight = th > 300 ? th : 300;
+},
+```
+
+```html
+<div class="page-container" ref="pageContainer" :style="{ height: pageHeight + 'px' }">
+...
+<el-tree :style="{ fontSize: '14px', height: treeHeight + 'px', overflow: 'auto', width: '100%' }">
+```
+
+- **配套两件**：① 表格 max-height 用 §9① 的 `fitTableHeight`（视口 - 表格顶部 - 40），三处口径一致（分页行36+余量4）；② CSS 里配套的写死 `height: calc(100vh - ...)` 一并删除，高度改由 `:style` 接管，避免双写冲突。
 
 ### ② 弹窗列表固定 max-height：空白行 / 高度跳变 / 底部溢出——三件套缺一不可
 
