@@ -214,7 +214,7 @@ mvn clean package -DskipTests
 - 前端目录普遍含巨量 `node_modules`（已装约 34 处）。根目录 `.ignore` 已配置 ripgrep 忽略规则（`node_modules/`、`target/`、`dist/`、`.nuxt/` 等），**新增忽略项请改这个文件**。`.ignore` 只兜住匹配、兜不住遍历：**根目录裸 Glob（如 `**/*`）实测 20 秒超时**，Glob/Grep 一律传 `path` 缩小到具体仓库/子目录。
 - `.claude\settings.json` 已配置只读命令白名单；deny 硬禁止 `git reset --hard` / `git clean` / `git checkout --` / `git restore` / `git push --force` / `git push -f`，以及对盘根目录的 `rm -rf`。2026-09-30 起 `node -e` / `rm` / `git commit` / `git push` 已从 ask 列表移除，改由 auto 模式判断——**这不等于已获授权**：推送前仍须明确要求，规则见本文件下方「Git 提交/推送规则」。该文件另注册了两个 hook：工作日志（见下条）与写操作守卫 `guard-writes.js`（PreToolUse，禁止用 Write/Edit 改 `工作日志/`、`dbhub.toml` 与 `.state` 暂存）。`git add` 已从 allow 移到 ask，`npm install` 已补进 ask。
 - **修改代码前先拉取**（2026-09-30 用户确认）：每个涉及改代码的任务，动手前先在目标仓库检查 `git status` 与当前分支，工作区干净才 `git pull`；有未提交改动、冲突风险或拉取到新内容时，先向用户说明再继续（各子仓库独立 Git，需 `cd` 进对应仓库）。
-- **通用行为与安全约束在根目录 `AGENTS.md`**（Claude 与 Codex 共用）：执行权限分级（L1 只读 / L2 可逆修改 / L3 高风险逐项确认）、数据库默认只读、修改前检查清单、证据与假设管理、测试与验证要求、多产品线兼容性保护，以及自动化脚本清单。改代码、查数据库前按需读取，本文件不重复正文。
+- **通用行为与安全约束在根目录 `AGENTS.md`**（Claude 与 Codex 共用）：执行权限分级（L1 只读 / L2 可逆修改 / L3 高风险逐项确认）、数据库默认只读、修改前检查清单、证据与假设管理、测试与验证要求、多产品线兼容性保护，以及自动化脚本清单。改代码、查数据库前按需读取，本文件不重复正文。**两处写到同一规则时，以本文件为准**（2026-12-11 用户确认）。
 - **自动化检查脚本在 `.claude\scripts\`**（node，已入命令白名单）：改代码前跑 `pre-change-check.js`，改完跑 `verify-change.js`，推送前跑 `final-review.js`，跨仓定位用 `repo-map.js`；公共逻辑在 `lib.js`，检查逻辑只有这一份，不要在对话里另写一套。
 - **Git 提交/推送规则**（未经用户明确要求，绝不提交、绝不推送）：
   1. **不自动 `git add`**（2026-10-10 用户确认）：修改代码后保持工作区原样（改动留在 unstaged），仅当用户明确要求提交时，才 `git add` 本次任务相关文件；不使用 `git add -A` / `git add .`，不回滚用户已有改动。
