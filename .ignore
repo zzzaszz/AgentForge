@@ -32,6 +32,7 @@ runtimes/
 tmpclaude-*-cwd/
 .playwright-mcp/
 工作日志/
+tmp/
 
 # 大体积二进制/压缩包
 *.exe

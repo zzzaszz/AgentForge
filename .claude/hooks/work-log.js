@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 工作日志自动记录 hook
- * 位置：D:\0-caoshi\.claude\hooks\work-log.js
+ * 位置：<工作区根>/.claude/hooks/work-log.js
  * 注册：项目级 .claude/settings.json，同时挂在 UserPromptSubmit 与 Stop 两个事件上
  *
  * 为什么是两段式：

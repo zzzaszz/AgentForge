@@ -11,7 +11,7 @@
         "-y",
         "@bytebase/dbhub@2.2.0",
         "--config",
-        "D:/0-caoshi/dbhub.toml"
+        "${CLAUDE_PROJECT_DIR:-.}/dbhub.toml"
       ]
     }
   }

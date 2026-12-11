@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 写操作守卫（PreToolUse）
- * 位置：D:\0-caoshi\.claude\hooks\guard-writes.js
+ * 位置：<工作区根>/.claude/hooks/guard-writes.js
  * 注册：项目级 .claude/settings.json，matcher = Write|Edit|NotebookEdit
  *
  * 把文档约定里「不要手改」的几类文件变成硬约束：
@@ -51,8 +51,9 @@ function main() {
     deny(file, "含数据库凭据且永不提交；需要改连接请由用户直接编辑");
   }
 
-  if (/\/工作日志\//.test(norm)) {
-    deny(file, "工作日志由 .claude/hooks/work-log.js 自动维护，手改会被后续写入覆盖");
+  // 周文件（YYYY-MM-DD_YYYY-MM-DD.md）由 hook 生成；README 等说明文档允许手改
+  if (/\/工作日志\//.test(norm) && /^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.md$/.test(base)) {
+    deny(file, "工作日志周文件由 .claude/hooks/work-log.js 自动维护，手改会被后续写入覆盖");
   }
 
   if (/\/\.claude\/hooks\/\.state\//.test(norm)) {

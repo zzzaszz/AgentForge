@@ -1,4 +1,4 @@
-# D:\0-caoshi Agent 团队
+# 工作区 Agent 团队
 
 定义文件在 `.claude\agents\*.md`，每个文件是一份 Agent 定义（YAML frontmatter 的 `description` 决定什么时候派给它，正文定义职责与**任务拆分规程**）。
 
