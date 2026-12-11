@@ -61,8 +61,7 @@
 | `apache-maven-3.8.3` | Maven 及本地 `repository` |
 | `verdaccio` | 内网 npm 私服发布脚本（`publish.mjs`、`publishLog.txt`） |
 | `ideapojie` | IDEA 破解补丁 |
-| `Clash.for.Windows-*` / `Dism++*` / `Typora_green` / `企业微信截图*.png` | 本机工具与杂项 |
-| `1、基于Flutter3.x实战…` / `3、Flutter高级进阶实战…` | Flutter 教程视频（非业务代码） |
+| `Clash.for.Windows-*` / `Dism++*` / `Typora_green` | 本机工具与杂项 |
 
 ---
 
@@ -212,7 +211,7 @@ mvn clean package -DskipTests
 - 根目录 `D:\0-caoshi` 本身**是一个 Git 仓库**（remote `AgentForge.git`，2026-10-06 实测仅 1 个提交 `初始化AI工作区配置`，跟踪的是 AI 配置与文档，不含业务代码），各子项目又各自独立 Git（内网 GitLab `git.inksdev.com` / `192.168.99.92`）；因此改业务代码仍须 `cd` 进具体仓库，根目录的 `/review`、diff 类流程只对根仓库自身（配置/文档）有效。
 - **文档存放约定**（2026-11-26 用户确认）：未指定位置的文档（开发文档、方案总结、原型等）默认建在 `文档\` 根下，**不要直接放进 `文档\2025\` 或 `文档\2026\`**；用户验证后会自行移入对应年份目录。
 - 前端目录普遍含巨量 `node_modules`（已装约 34 处）。根目录 `.ignore` 已配置 ripgrep 忽略规则（`node_modules/`、`target/`、`dist/`、`.nuxt/` 等），**新增忽略项请改这个文件**。`.ignore` 只兜住匹配、兜不住遍历：**根目录裸 Glob（如 `**/*`）实测 20 秒超时**，Glob/Grep 一律传 `path` 缩小到具体仓库/子目录。
-- `.claude\settings.json` 已配置只读命令白名单；deny 硬禁止 `git reset --hard` / `git clean` / `git checkout --` / `git restore` / `git push --force` / `git push -f`，以及对盘根目录的 `rm -rf`。2026-09-30 起 `node -e` / `rm` / `git commit` / `git push` 已从 ask 列表移除，改由 auto 模式判断——**这不等于已获授权**：推送前仍须明确要求，规则见本文件下方「Git 提交/推送规则」。该文件另注册了两个 hook：工作日志（见下条）与写操作守卫 `guard-writes.js`（PreToolUse，禁止用 Write/Edit 改 `工作日志/`、`dbhub.toml` 与 `.state` 暂存）。`git add` 已从 allow 移到 ask，`npm install` 已补进 ask。
+- `.claude\settings.json` 已配置只读命令白名单；deny 硬禁止 `git reset --hard` / `git clean` / `git checkout --` / `git restore` / `git push --force` / `git push -f`，以及对盘根目录的 `rm -rf`。`node -e` / `rm` 不在 ask 也不在 allow（2026-09-30 从 ask 移除，由 auto 模式判断）；`git add` / `git commit` / `git push` 已在 allow（2026-12-11 用户确认：明确说「提交/推送」时直接执行、不逐次询问；未明确要求仍不得提交推送）。**权限放行不等于授权**，规则见本文件下方「Git 提交/推送规则」。该文件另注册了两个 hook：工作日志（见下条）与写操作守卫 `guard-writes.js`（PreToolUse，禁止用 Write/Edit 改 `工作日志/`、`dbhub.toml` 与 `.state` 暂存）。`npm install` 在 ask。
 - **修改代码前先拉取**（2026-09-30 用户确认）：每个涉及改代码的任务，动手前先在目标仓库检查 `git status` 与当前分支，工作区干净才 `git pull`；有未提交改动、冲突风险或拉取到新内容时，先向用户说明再继续（各子仓库独立 Git，需 `cd` 进对应仓库）。
 - **通用行为与安全约束在根目录 `AGENTS.md`**（Claude 与 Codex 共用）：执行权限分级（L1 只读 / L2 可逆修改 / L3 高风险逐项确认）、数据库默认只读、修改前检查清单、证据与假设管理、测试与验证要求、多产品线兼容性保护，以及自动化脚本清单。改代码、查数据库前按需读取，本文件不重复正文。**两处写到同一规则时，以本文件为准**（2026-12-11 用户确认）。
 - **自动化检查脚本在 `.claude\scripts\`**（node，已入命令白名单）：改代码前跑 `pre-change-check.js`，改完跑 `verify-change.js`，推送前跑 `final-review.js`，跨仓定位用 `repo-map.js`；公共逻辑在 `lib.js`，检查逻辑只有这一份，不要在对话里另写一套。
@@ -226,6 +225,7 @@ mvn clean package -DskipTests
   3. 用户要求推送时**先拉取、再推送**：先执行 `git pull`（或 `git fetch` 后确认差异）。
   4. **若拉取到新内容**（远端有新提交、或产生合并/冲突），**必须先向用户说明**——拉到了哪些提交、是否冲突、如何处理——确认后再 `git push`。
   5. **提交/推送不派子代理**（2026-11-18 用户确认）：git 提交、推送相关操作直接在主会话执行，不使用 repo-shipper 等子代理；其余规则（点名 add、纯中文信息、先 pull、新内容先说明）照常适用。
+   6. **明确要求即执行，不逐次询问**（2026-12-11 用户确认）：用户明确说「提交」「推送」时，按上述规则连续完成 add/commit/push，不再逐次请求确认；未明确要求时仍一律不得提交或推送。
 - **工作日志**：按周记录到 `工作日志/YYYY-MM/YYYY-MM-DD_YYYY-MM-DD.md`（周一~周日一个文件，按月一个文件夹，说明见 `工作日志/README.md`），自动记录每次工作（时间/任务/涉及/结果/耗时/tokens/费用，每天表格下方一行小字合计）。由 `.claude\hooks\work-log.js` 实现，挂在 `UserPromptSubmit` + `Stop` 两个事件上，两段式——前者暂存用户请求与 transcript 行号，后者消费并追加一行后删除暂存，因此**每个请求最多一行**。脚本用 node。注意 `Stop` 是每轮响应触发而非会话结束。
   - 用量三列靠 Stop 时回读 transcript 统计。**该 JSONL 格式为 internal、随版本变化，但此处是唯一数据源**，故解析逻辑集中在 `sumTurn()` / `scanFile()` 两个函数里；若某天这三列集体记 `-`，先怀疑 transcript 结构变了，看这两处而非全文件。已知必须处理的两点：同一 `message.id` 会拆成多行且每行带相同 `usage`（**必须去重**），子代理用量在 `<session>/subagents/*.jsonl` 而非主文件。
   - 费用单价表在 `.claude\hooks\pricing.json`（Flash / Pro 两个模型，含旧模型名别名）。**高峰/空闲分档**：高峰为北京时间周一至周五 9-12、14-18 点，空闲价 = 高峰价一半，配置里只写高峰价即自动折半；判档逐条按消息自身时间戳做，跨时段的长轮次不会被整轮一刀切。时段规则在 `peakHours` 段，改它不用动脚本。模型没配价则记 `-`。「时间」列带档位标记 `峰`/`谷`/`峰谷`（跨档），与费用列同源，二者永远一致。

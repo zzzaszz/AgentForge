@@ -40,8 +40,9 @@
 
 - L1 只读 → `allow` 自动执行：文件查看（ls/cat/head/tail/rg/find）、git 只读子命令（status/diff/log/show/branch/remote）、dbhub 只读查询（MCP 服务端只读模式）、`.claude\scripts\` 检查脚本。
 - L2 可逆修改 → 按需放行：构建验证命令（`npm run build:prod` / `pnpm build:prod` / `mvn clean package -DskipTests`）、`git pull`（工作区干净时执行）；代码修改本身按用户需求执行。
-- L3 高风险 → 一律确认（ask）或直接禁止（deny）。**ask 实际覆盖**：`npm install` / `npm uninstall` / `pnpm install` / `pnpm remove` / `pip install`（改锁文件）、`rmdir` / `del` / `rd` / `mv`（删除移动）、`docker` / `docker-compose`、`scp` / `ssh`、git 分支写操作（`merge` / `rebase` / `stash` / `checkout` / `switch` / `tag` / `branch -D`）、`git add`。**deny 覆盖**：`git reset --hard`、`git clean`、`git checkout --`、`git restore`、`git push --force`、对盘根目录的 `rm -rf`。
-- **不在 pattern 白名单、仅靠行为约束的**：`git commit`、`git push`、`curl` / `wget`（外网）、`node -e`（任意代码执行）、`rm`。这几项 2026-09-30 由用户确认从 ask 移除，改由会话逐项判断——**这不是已获授权**：提交/推送必须用户明确要求，外网请求先询问（内网地址按根 `CLAUDE.md` 第 6 条直接执行）。
+- L3 高风险 → 一律确认（ask）或直接禁止（deny）。**ask 实际覆盖**：`npm install` / `npm uninstall` / `pnpm install` / `pnpm remove` / `pip install`（改锁文件）、`rmdir` / `del` / `rd` / `mv`（删除移动）、`docker` / `docker-compose`、`scp` / `ssh`、git 分支写操作（`merge` / `rebase` / `stash` / `checkout` / `switch` / `tag` / `branch -D`）。**deny 覆盖**：`git reset --hard`、`git clean`、`git checkout --`、`git restore`、`git push --force`、对盘根目录的 `rm -rf`。
+- **`git add` / `git commit` / `git push` 已放入 allow，不再逐次询问**（2026-12-11 用户确认）：仅当用户明确说「提交」「推送」时执行，执行时仍须先 `git pull`、拉到新内容先说明；用户没要求时一律不得提交或推送。这条是行为约束，权限放行不等于自动授权。
+- **不在 pattern 白名单、仅靠行为约束的**：`curl` / `wget`（外网）、`node -e`（任意代码执行）、`rm`。外网请求先询问（内网地址按根 `CLAUDE.md` 第 6 条直接执行）。
 
 ## 数据库安全边界
 
