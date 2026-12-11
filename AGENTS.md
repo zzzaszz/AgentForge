@@ -37,8 +37,9 @@
 **与命令白名单的映射**（Claude 侧落地在 `.claude\settings.json` 的 allow/ask/deny；Codex 侧按自身权限机制对应配置，两边保持同一分级口径）：
 
 - L1 只读 → `allow` 自动执行：文件查看（ls/cat/head/tail/rg/find）、git 只读子命令（status/diff/log/show/branch/remote）、dbhub 只读查询（MCP 服务端只读模式）、`.claude\scripts\` 检查脚本。
-- L2 可逆修改 → 按需放行：构建验证命令（`npm run build:prod` / `pnpm build:prod` / `mvn clean package -DskipTests`）、`git pull` / `git add`（可逆、不丢数据，2026-09-30 用户确认放行）；代码修改本身按用户需求执行。
-- L3 高风险 → 一律确认（ask）或直接禁止（deny）：ask 覆盖 `git commit` / `git push`、`npm install` / `pnpm install`（改锁文件）、`rm` / `mv` 等删除移动、`docker` 部署、`curl` / `wget` / `ssh` 外部网络与远程连接、`node -e`（任意代码执行，2026-09-30 用户确认收紧）；deny 覆盖 `git reset --hard`、`git clean`、`git checkout --`、`git restore`、`git push --force`、对盘根目录的 `rm -rf`。
+- L2 可逆修改 → 按需放行：构建验证命令（`npm run build:prod` / `pnpm build:prod` / `mvn clean package -DskipTests`）、`git pull`（工作区干净时执行）；代码修改本身按用户需求执行。
+- L3 高风险 → 一律确认（ask）或直接禁止（deny）。**ask 实际覆盖**：`npm install` / `npm uninstall` / `pnpm install` / `pnpm remove` / `pip install`（改锁文件）、`rmdir` / `del` / `rd` / `mv`（删除移动）、`docker` / `docker-compose`、`scp` / `ssh`、git 分支写操作（`merge` / `rebase` / `stash` / `checkout` / `switch` / `tag` / `branch -D`）、`git add`。**deny 覆盖**：`git reset --hard`、`git clean`、`git checkout --`、`git restore`、`git push --force`、对盘根目录的 `rm -rf`。
+- **不在 pattern 白名单、仅靠行为约束的**：`git commit`、`git push`、`curl` / `wget`（外网）、`node -e`（任意代码执行）、`rm`。这几项 2026-09-30 由用户确认从 ask 移除，改由会话逐项判断——**这不是已获授权**：提交/推送必须用户明确要求，外网请求先询问（内网地址按根 `CLAUDE.md` 第 6 条直接执行）。
 
 ## 数据库安全边界
 
@@ -55,12 +56,12 @@
 
 涉及 `192.168.99.61` 的 KubeSphere 流水线操作时：
 
-- **执行手册**：`.claude\knowledge\k3s-pipeline-run.md`（认证算法、可用 API 路径、触发四步、已知坑、仓库↔流水线映射，全部为实测结论）。动手前先读，不要重新摸索。
-- **凭据**：根目录 `k3s-流水线凭据.md` 的「一、填写区」。该文件含账号密码，已列入 `.gitignore`「含密钥，永不提交」段；**不得把它加入 `!` 放行规则，不得 `git add`**。不回显密码、不写入其它文件或环境变量、token 只存内存。
+- **执行手册**：原 `.claude\knowledge\k3s-pipeline-run.md` 已于 2026-12 清理移除，当前没有可用手册。**恢复流水线操作前须先重建手册（认证算法、API 路径、触发步骤、仓库↔流水线映射），不要凭记忆操作。**
+- **凭据**：由用户操作时临时提供，**不得写入仓库或任何文件**；不回显密码、不写入环境变量、token 只存内存。
 - **只允许运行流水线**（2026-11-05 用户确认）：允许做的事只有——换 token、列 DevOps 项目/流水线、查流水线详情、触发运行、查运行状态、只读查部署结果；禁止修改或删除流水线定义、改 Jenkinsfile / `deploy-*.yaml`、`kubectl apply/delete/patch`、删除 PipelineRun、改权限、停他人构建，以及任何其它集群写操作。触发运行在本集群的等价写法是创建一个 `PipelineRun` 资源（`/apis/devops.kubesphere.io/v1alpha3/namespaces/{ns}/pipelineruns`），这是允许的唯一写操作，且只建不删。
 - **触发前回报五项**：项目 / 流水线真实名 / 分支 / 影响范围（是否走部署段、目标 namespace）/ 预计镜像 tag，得到确认再发。
 - 流水线五个 stage：拉代码 → 编译 → podman 构建镜像 → 推送 `hub.inksyun.com/inksdev/*` → `kubectl apply` 到 dev（`inksdev-mf` 等）。**最后一段是自动部署，跑流水线即发布**，触发前必须讲明，不得表述为"只是打个包"。
-- **推送后询问打包**：任何 `git push` 成功后，主动问用户是否需要触发对应流水线打包（映射表见手册第 6 节），**不得自行触发**。
+- **推送后询问打包**：任何 `git push` 成功后，主动问用户是否需要触发对应流水线打包，**不得自行触发**。
 
 方案背景与对比见 `文档/2026/k3s流水线自动执行方案.html`。
 
@@ -89,14 +90,16 @@
 
 ## 专项知识触发
 
-命中下列场景时，先读取对应文件：
+**完整触发表以根 `CLAUDE.md` §0「专项知识」表为唯一索引**（当前 16 个主题，按场景关键词指向 `.claude\knowledge\` 下对应文件）。本节不再维护第二份清单，避免长期失同步。以下仅列最高频的四项：
 
 | 场景 | 文件 |
 |---|---|
-| ve-table、虚拟滚动 rowKey、列设置、枚举列下拉 | `.claude\knowledge\ve-table-and-list.md` |
+| ve-table、虚拟滚动 rowKey、列设置、枚举列下拉、表格高度 | `.claude\knowledge\ve-table-and-list.md` |
 | 附件上传、预览、下载、字段级单文件附件 | `.claude\knowledge\file-upload-preview.md` |
 | 云打印、`printWebBill`、锐浪报表 | `.claude\knowledge\cloud-print.md` |
 | E09 `formEdit.vue` 子表保存、`getParam` | `.claude\knowledge\vue2-form-save.md` |
+
+`pre-change-check.js` 会按改动文件路径匹配 `lib.js` 的 `KNOWLEDGE_HINTS` 给出命中提示；新增知识文件后须在该常量里补触发词，漏补时脚本会列出「知识索引待补」。
 
 知识可信度规则：
 
@@ -119,40 +122,15 @@
 
 ## 环境与构建约定
 
-- Vue 2 项目使用 npm 和现有 `package-lock.json`。
-- Vue 3 项目使用 pnpm 和现有 `pnpm-lock.yaml`。
-- 不使用 yarn，不要跨技术栈安装包管理器或生成第二份锁文件。
-- 后端 Spring Boot 项目使用 JDK 8 和 Maven；打印或单据相关后端改动必须重新编译部署后才会生效。
-
-常用命令：
-
-```bash
-# Vue2
-npm run dev
-npm run build:prod
-
-# Vue3
-pnpm dev
-pnpm build:prod
-
-# Spring Boot
-mvn clean package -DskipTests
-```
+包管理器、构建命令与已知跨栈锁文件的完整说明以根 `CLAUDE.md` §4 为唯一来源，本节不重复。必须记住的两条：**Vue2 用 npm、Vue3 用 pnpm，不使用 yarn、不生成第二份锁文件**；打印/单据相关后端改动必须重新编译部署后才生效。
 
 ## Git 与工作日志
 
 根目录本身是 Git 仓库（remote `AgentForge.git`），各业务目录通常又是各自独立的仓库。执行 Git 操作前先确认目标仓库边界，只处理本次任务相关文件。
 
-**修改前先拉取，拉取前先检查**（2026-09-30 用户确认）：
+**修改前先拉取、拉取前先检查**：完整步骤、提交信息风格与推送细则以根 `CLAUDE.md` §5「Git 提交/推送规则」为唯一来源，本节不重复。核心不变：工作区脏或拉取可能覆盖用户改动时先停下说明；拉到新内容先说明；未经用户明确要求绝不提交、绝不推送。
 
-1. 先 `git status`、确认当前分支与上游，再看工作区是否干净。
-2. 工作区干净且分支正确才 `git pull`；拉取后确认是否产生合并或冲突。
-3. 工作区有未提交改动、或拉取可能冲突/覆盖用户正在进行的工作时，**先停止并向用户说明**（哪些文件脏、预计冲突点），等用户决定；不擅自 `stash`、重置、覆盖。
-4. 拉到新内容（远端新提交、合并、冲突）必须先向用户说明再继续。
-
-未经用户明确要求，绝不提交、绝不推送；提交信息风格与推送细则见 `CLAUDE.md` 第 5 节。
-
-Claude 的 `.claude\hooks\work-log.js` 通过 Claude hook 自动记录 `工作日志.md`。Codex 不会自动执行 Claude hook；除非用户明确要求，不要把该 hook 当作 Codex 的运行时依赖，也不要主动修改它。
+Claude 的 `.claude\hooks\work-log.js` 通过 Claude hook 自动记录 `工作日志/` 下的周文件。Codex 不会自动执行 Claude hook；除非用户明确要求，不要把该 hook 当作 Codex 的运行时依赖，也不要主动修改它。
 
 ## 测试与验证要求
 
@@ -199,13 +177,13 @@ DSH（DeepSeek Harness）不复用 Claude / Codex 的任何配置文件，等价
 | 项目指令 | 根 `CLAUDE.md` | 同样是根 `AGENTS.md` / `CLAUDE.md`（DSH 两者都加载，内容重复时去重） |
 | 权限 | `.claude\settings.json` 的 allow / ask / deny 逐命令白名单 | **无法逐命令照搬**：DSH 是「沙箱模式 + 审批策略」两旋钮组成的预设，配置在 `C:\Users\inks07\.dsh\profiles\desktop\cordis.patch.yml`，由客户端 Permissions 选择器切换 |
 | MCP | `.mcp.json` | 同一个 profile 文件里的 `@deepseek-ai/dsh-mcp-client` 条目（已接入 dbhub） |
-| 生命周期 hook | `.claude\hooks\work-log.js`（UserPromptSubmit / Stop） | **官方无等价 hook**，也**不写 `工作日志.md`**：DSH 中的工作不入该文件（2026-10-16 用户确认） |
+| 生命周期 hook | `.claude\hooks\work-log.js`（UserPromptSubmit / Stop）、`.claude\hooks\guard-writes.js`（PreToolUse，拦截对日志/凭据文件的写入） | **官方无等价 hook**，也**不写 `工作日志/`**：DSH 中的工作不入该目录（2026-10-16 用户确认） |
 | 项目技能 / 脚本 | `.claude\scripts\` + `.claude\agents\` | `.dsh\skills\`（DSH 自动发现，`<name>/SKILL.md`），脚本仍共用 `.claude\scripts\` 一份实现 |
 
 DSH 侧权限三档与本文「执行权限分级」对应：`只读（L1）` / `工作区写入（L2）` / `完全访问（L3）`。**预设只约束文件写入边界，不区分具体命令**，所以 L3 里的「写数据库、删除、推送」仍靠指令约束逐项确认，不能指望预设拦住。
 
 ## 工作日志与问题记录
 
-`工作日志.md` 由 Claude 侧 hook 自动维护，**DSH 会话不写入该文件**（2026-10-16 用户确认：DSH 中的工作不入 `工作日志.md`）。`测试问题记录.md` 仍按需手工补记，格式沿用既有约定，不要另起体例：
+`工作日志/` 下的周文件由 Claude 侧 hook 自动维护，**DSH 会话不写入该文件**（2026-10-16 用户确认：DSH 中的工作不入 `工作日志/`）。`测试问题记录.md` 仍按需手工补记，格式沿用既有约定，不要另起体例：
 
 - `测试问题记录.md`：新记录追加在「新记录追加到这里下方」之后，按日期倒序；每条含现象 / 复现 / 证据 / 代码定位 / 状态，状态取值见该文件表格。

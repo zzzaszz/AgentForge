@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * final-review —— 交付前复核（repo-shipper 提交/推送前必跑）
+ * final-review —— 交付前复核（主会话提交/推送前调用；repo-shipper 只做构建，不做 git 写操作）
  *
  * 用法：
  *   node .claude/scripts/final-review.js <仓库路径> [更多仓库...]
@@ -11,8 +11,8 @@
  *   3. 新增行敏感信息扫描（password/secret/key/私钥块/URL 内嵌凭证/jdbc 带密码）
  *   4. 新增行调试残留扫描（console.log、debugger、System.out.print）
  *
- * 只读：只生成报告，绝不执行 add/commit/push——那是用户明确要求后
- * repo-shipper 的动作，且推送前还要按 CLAUDE.md §5 先 pull 并说明。
+ * 只读：只生成报告，绝不执行 add/commit/push——提交推送是用户明确要求后
+ * 由主会话直接执行的，且推送前还要按 CLAUDE.md §5 先 pull 并说明。
  */
 
 const { isRepo, git } = require("./lib");

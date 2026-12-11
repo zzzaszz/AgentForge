@@ -9,13 +9,18 @@
  *   改由 UserPromptSubmit 先暂存、Stop 再消费：
  *
  *     UserPromptSubmit → 暂存本次请求 + 当前 transcript 行号到 .state/<session_id>.json
- *     Stop             → 读暂存 → 追加一行到 工作日志.md → 删除暂存
+ *     Stop             → 读暂存 → 追加一行到当周文件 → 删除暂存
  *
  *   取后即删，因此同一个请求只会落一行，天然去重；也不依赖 prompt_id 字段。
  *
  * 残留清理：会话中断/崩溃会留下永远不被 Stop 消费的暂存（2026-12-01 实测攒了 28 个）。
  * 每次 UserPromptSubmit 时顺带清扫 .state 里 mtime 超过 MAX_AGE_MS 的暂存文件；
  * 当前会话自己的过期暂存由 onStop 开头的既有逻辑处理。
+ *
+ * 存储布局（2026-12-11 用户确认）：按周一个文件、按月一个文件夹——
+ *   工作日志/YYYY-MM/YYYY-MM-DD_YYYY-MM-DD.md （周一 ~ 周日）
+ *   文件夹取「本周周一」所在的月份，跨月的周不会被拆到两个目录。
+ *   说明文档在 工作日志/README.md；根目录不再有单一 工作日志.md。
  *
  * 结果列（「结果」）不取回复首行：回复常以 `## 结论` 这类 markdown 标题开头，
  * 直接取首行只会记成标题本身。见 resultOf()——剥离行首标记与行内符号、
@@ -41,7 +46,7 @@ const path = require("path");
 const HOOK_DIR = __dirname;
 const STATE_DIR = path.join(HOOK_DIR, ".state");
 const PROJECT_ROOT = path.resolve(HOOK_DIR, "..", "..");
-const LOG_FILE = path.join(PROJECT_ROOT, "工作日志.md");
+const LOG_ROOT = path.join(PROJECT_ROOT, "工作日志");
 const PRICING_FILE = path.join(HOOK_DIR, "pricing.json");
 
 const COLS = ["时间", "任务", "涉及", "结果", "耗时", "tokens", "费用"];
@@ -62,6 +67,27 @@ function readStdin() {
 const pad = (n) => String(n).padStart(2, "0");
 const fmtDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fmtTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmtMonth = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+
+/**
+ * 该日所属的一周（周一 ~ 周日，本机时区）。
+ * getDay() 周日为 0，故 (getDay()+6)%7 把周一换算成 0。
+ */
+function weekRange(date) {
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const dow = (day.getDay() + 6) % 7;
+  const mon = new Date(day.getFullYear(), day.getMonth(), day.getDate() - dow);
+  const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+  return { mon, sun };
+}
+
+/** 目录取周一所在月份；文件名写完整周区间，便于直接看出覆盖哪几天 */
+function logPathOf(date) {
+  const { mon, sun } = weekRange(date);
+  const dir = path.join(LOG_ROOT, fmtMonth(mon));
+  const file = path.join(dir, `${fmtDate(mon)}_${fmtDate(sun)}.md`);
+  return { dir, file, mon, sun };
+}
 
 /** 千分位；表里出现过的数字都能原样解析回来，保证「合计」可重算 */
 const nf = (n) => Math.round(n).toLocaleString("en-US");
@@ -492,14 +518,17 @@ function totalLine(rows, currency) {
   return `<sub>${parts.join(" · ")}</sub>`;
 }
 
-function appendRow(dateStr, cells, currency) {
+function appendRow(date, cells, currency) {
+  const { dir, file, mon, sun } = logPathOf(date);
+  const dateStr = fmtDate(date);
+
   let content = "";
   try {
-    content = fs.readFileSync(LOG_FILE, "utf8");
+    content = fs.readFileSync(file, "utf8");
   } catch (e) {
     content = "";
   }
-  if (!content.trim()) content = "# 工作日志\n\n";
+  if (!content.trim()) content = `# 工作日志 ${fmtDate(mon)} ~ ${fmtDate(sun)}\n\n`;
 
   const marker = `## ${dateStr}`;
   const trimmed = content.replace(/\s*$/, "");
@@ -522,7 +551,8 @@ function appendRow(dateStr, cells, currency) {
     rows.map(fmtRow).join("\n") +
     `\n\n${totalLine(rows, currency)}\n`;
 
-  fs.writeFileSync(LOG_FILE, head + block, "utf8");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(file, head + block, "utf8");
 }
 
 /* ---------- 事件处理 ---------- */
@@ -596,7 +626,7 @@ function onStop(d) {
   ];
 
   try {
-    appendRow(fmtDate(now), cells, currency);
+    appendRow(now, cells, currency);
   } finally {
     try { fs.unlinkSync(sp); } catch (e) {}
   }

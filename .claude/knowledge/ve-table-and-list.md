@@ -511,3 +511,84 @@ ellipsis: item.overflow ? { showTitle: true } : false,
 3. **数据超过每页条数时表格内部滚动**（max-height 天然兜底，不用额外处理）。
 
 > 与 §8 不矛盾：§8 禁 ellipsis 的是**单元格内嵌可编辑控件**的列（防整格上移）；纯展示的长文本列照开 ellipsis，两位列配置互不影响。
+
+### ③ 抽屉/弹窗内页签内容区：flex 嵌套滚动链——**「百分比套百分比」必被长内容撑开**（2026-12-07 mf-stdweb-qms D06M13B1 8D 抽屉实测）
+
+> 参考实现：`0-Web_Code\mf-vue2\mfomsweb\mf-stdweb-qms\src\views\modules\D06\D06M13B1\components\drawFormEdit.vue`。抽屉/弹窗内带页签切换的内容区高度问题照抄本节 ③~⑥。
+
+- **现象**：抽屉顶部新增步骤进度条后，长内容时**页面出现整页滚动条、头部区域被顶出视口裁切**，内容区的 `overflow-y: auto` 始终不触发。
+- **根因**：「百分比套百分比」的嵌套链——外层 `flex: 1`（**未设 `min-height: 0`**，flex 子项默认 `min-height: auto`，会被内容撑开）→ 中层 `height: 96%` → 内层 `height: calc(100% - 57px)`。长内容把整条链**从内往外撑开**，链上没有任何一层真正被约束，滚动漏到页面级。
+- **解法**（照抄）：**滚动收敛在最内层内容区，祖先链每层解除「可被内容撑开」**：
+
+```scss
+.xsBody { flex: 1; min-height: 0; }     // 关键：不设 min-height:0 会被长内容撑开
+.outer-div { height: 96%; display: flex; flex-direction: column; }
+.header { flex-shrink: 0; }              // 页签条不压缩
+.tab-content { flex: 1; min-height: 0; overflow-y: auto; }   // 唯一滚动点
+```
+
+### ④ flex 派生高度不进 Vue 响应式——子组件表格高度要**实测下传**（2026-12-07 同日实测）
+
+- **现象**：子页签表格写死 `window.innerHeight - 400`，抽屉头部增减（加进度条/压缩边距）后立即失准；改用 computed 引用 `$refs` 也不行——clientHeight 不是响应式数据，**computed 引用 `$refs` 只会求值一次缓存**。
+- **解法**：data 放 `tabContentH: 0`，实测后赋值，**三个时机都要调**（mounted、切页签 watch、window resize + beforeDestroy 移除）：
+
+```js
+// data: tabContentH: 0
+mounted() {
+  this.measureTabContent();
+  window.addEventListener("resize", this.measureTabContent);
+},
+beforeDestroy() {
+  window.removeEventListener("resize", this.measureTabContent);
+},
+// 切页签 watch 里：this.$nextTick(this.measureTabContent)
+measureTabContent() {
+  this.$nextTick(() => {
+    var el = this.$refs.tabContent;
+    if (el) this.tabContentH = el.clientHeight;
+  });
+},
+```
+
+```js
+// 模板：:content-height="tabContentH" 传给子组件
+// 子组件内：无实测值时退回原视口扣除兜底
+this.tableMaxHeight = Number(this.contentHeight) - 76;   // 76 = 容器上下 padding 40 + 工具栏行高约 32
+```
+
+- **扣除必须 ≥ 实际占用**（2026-12-07 实测更正：46→76）：扣除小于实际占用时表格比包裹层高，包裹层 `overflow: auto` 会再出一条纵向滚动条。
+- **v-show 场景 ref 放置点**：ref 必须放在**所有页签共用的外层容器**（始终可见），v-show 隐藏的是内层子块——ref 放在 v-show 的子块上，隐藏时 `clientHeight = 0`，量不到值。
+
+### ⑤ 页签横线不贴合页签下划线——**header 不写死高度，float 靠 overflow:hidden 清**（2026-12-07 同日实测）
+
+- **现象**：页签条下方的全宽横线与激活项的蓝色下划线脱节，不在同一条线上。
+- **根因**：`.header` 写死 `height: 42px`（border-bottom 画在固定 42px 处），而页签 li 用 `float: left` **不撑起 ul 高度**，横线与 li 实际底边脱节。
+- **解法**（照抄）：`.header` **去掉固定高度**（保留 `flex-shrink: 0` + `border-bottom` + `margin-bottom`），`ul.tab-tilte` 加 `overflow: hidden` 清除 float、由页签行自身撑起高度——header 底边 = 页签行底边，全宽灰线与激活项蓝色下划线（`border-bottom: 2px`）重合为同一条线，该口径对 li 内部行高变化鲁棒：
+
+```scss
+.header { /* 去掉写死的 height: 42px，保留 flex-shrink:0 + border-bottom + margin-bottom */ }
+ul.tab-tilte { overflow: hidden; }   // 清除 li 的 float，由页签行自身撑起 header 高度
+```
+
+### ⑥ 抽屉/弹窗内新增头部元素的净高控制——**单行紧凑 + 从别处省回等量高度**（2026-12-07 同日实测）
+
+- **做法**：抽屉/弹窗里新增头部元素时，做「单行紧凑」并从既有区域省回等量高度，让净占高趋近 0。本次实例：步骤进度条 8 格做成**单行**（Dn+名称+状态一行，`white-space: nowrap` + `overflow: hidden` + `text-overflow: ellipsis`，约 30px），同时收紧概要行 xsInfo 边距（margin 15→8、padding 16→10，省回 26px），**净占高约 8px**——1080 视口下详情内容仍一页放得下、不出现滚动条。
+- 小屏超出时由 ③ 的 flex 链在 tab-content 内部滚动，**不要回退成整页滚动**。
+
+### ⑦ 行少表格去空白：可见容器可删虚拟滚动，**v-show 隐藏页签内的表必须保留 + max-height 给贴合值**（2026-12-07 一日两坑）
+
+- **现象 A（上午）**：开虚拟滚动（`virtual-scroll-option enable: true`）+ max-height，1 行数据的表格下方大片空白；包裹 div（`flex: 1` + `overflow: auto`）与表格高度不匹配时出现双滚动条。根因：虚拟滚动下 **max-height 语义从「上限」变成「占位高度」**，行数再少也按 max-height 占满（§6① 机制）。
+- **现象 B（下午，回坑）**：按 A 的思路把抽屉 5 个子表的虚拟滚动删了 → 整表 `height: 0px` 塌缩不可见（`ve-table-container` style `max-height: 503px; height: 0px`，数据在 DOM 里但容器为 0）。根因正是 §7①：**不开虚拟滚动时容器高度取内部实测值（初始 0 靠 ResizeObserver 自举），而表格在 v-show 隐藏页签里首次渲染，0 高度量不出内容高度，自举失败**。
+- **判定先问一个问题：这张表所在容器是 v-show 隐藏的页签面板吗？**
+  - **不是**（普通列表页、始终可见的容器）：行数少的表可以删虚拟滚动，max-height 恢复「上限」语义；rowScroll 保留恒 0 即可。
+  - **是**（抽屉/弹窗的 v-show 页签，如 D06M13B1 八个页签的子表）：**虚拟滚动绝不能删**——删了必踩 §7① 塌缩。去空白的正确解法是给 max-height **贴合值**：占位高度 ≈ 内容高度，行少时自然无空白、行多时内部滚动。可照抄公式：
+    ```js
+    var avail = container - 76;                        // 页签内容区实测高 - 内边距40 + 工具栏行高
+    var fit = 46 + (this.lst || []).length * 38 + 12;  // 表头46 + 行数×行高38 + 余量12
+    var h = Math.min(avail, fit);
+    if (h < 120) { h = 120; }                          // 空表也要露出表头与空态提示
+    return h + "px";
+    ```
+    依赖 `this.lst`（响应式），行数增减自动重算。行高 38 是 ellipsis 单行默认值；**列会自动换行的表不适用**（行高不齐，见 §6② 现象 C）。
+- **教训**：§7① 与本条是一对约束——虚拟滚动开关同时控制「容器高度算法」（§7①）与「max-height 语义」（本条）。任何一条「不要开/要开虚拟滚动」的建议都是**有前提的**，动手前先确认前提（可见性、容器形态），否则修好一个坑会精确回踩另一个。
+- **配套教训（批量删 JS 对象块）**：用 python 正则批量删除时，非贪婪匹配会被「行尾带逗号的嵌套闭合」（如 scrolling 回调的 `        },`）提前截断，留下悬空 `}` 语法错误（本次 5 个文件同时报错）——**批量改代码后必须立刻构建验证**，失败先看残留现场再修，不要盲目重跑。

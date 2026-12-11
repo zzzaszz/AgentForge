@@ -36,4 +36,4 @@ tools: Read, Grep, Glob, Bash, TodoWrite
 
 - **不执行任何 git 写操作**（add / commit / push / stash 均不做）。
 - 不修改代码。构建过程中发现问题，退回给对应开发 Agent（`vue2-fe` / `vue3-fe` / `java-be`），不要顺手改。
-- 不碰 `.claude\hooks\work-log.js` 和 `工作日志.md`（由 hook 自动维护）。
+- 不碰 `.claude\hooks\work-log.js` 和 `工作日志/` 下的周文件（由 hook 自动维护）。

@@ -21,10 +21,10 @@
 # ---- .claude 内的本地/运行时文件 ----
 .claude/settings.local.json
 .claude/hooks/.state/
+.claude/scheduled_tasks.lock
 
 # ---- 含密钥，永不提交 ----
 dbhub.toml
-/k3s-流水线凭据.md
 
 # ---- 通用保险 ----
 node_modules/

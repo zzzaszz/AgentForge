@@ -29,16 +29,43 @@ const DOMAIN_MAP = {
   SYS: { fe: "mf-stdweb-sys", be: "inks-service-system-master" },
 };
 
-/** 专项知识触发：路径/改动文件命中即提醒先读（与 CLAUDE.md §0 知识表保持同一口径） */
+/**
+ * 专项知识触发：路径/改动文件命中即提醒先读。
+ * 与根 CLAUDE.md §0 的场景触发表保持同一口径；unhintedKnowledge() 会列出
+ * knowledge/ 下漏登记的条目，新增知识文件后跑一次 pre-change-check 即可发现。
+ */
 const KNOWLEDGE_HINTS = [
-  { re: /ve-?table|SetColums/i, file: "ve-table-and-list.md", why: "单元格可编辑表格/列设置" },
+  { re: /ve-?table|SetColums/i, file: "ve-table-and-list.md", why: "单元格可编辑表格/列设置/表格高度" },
   { re: /attachment|Uts_Attachment|uploadfile|preview/i, file: "file-upload-preview.md", why: "附件上传/预览" },
   { re: /printwebbill|grid\+\+|\.grf|锐浪|打印/i, file: "cloud-print.md", why: "云打印/锐浪报文" },
+  { re: /subreport|子表打印|只有表头|报表模板/i, file: "cloud-print-subreport-case.md", why: "子表打印不出来/模板排查" },
   { re: /formedit|getparam/i, file: "vue2-form-save.md", why: "formEdit 子表保存" },
+  { re: /editpage|edit\.vue|formtemp|edititem|operate\.js|编辑页/i, file: "edit-page-layout.md", why: "编辑页表头排版/操作按钮" },
+  { re: /searchpojo|scenedata|searchdata|advancedsearch|场景搜索/i, file: "list-page-search.md", why: "列表页场景搜索/高级搜索" },
+  { re: /billgroup|symm07b8|分组树|group\.vue/i, file: "general-group-sysm07b8.md", why: "列表页分组树/通用分组" },
+  { re: /precision|小数|tofixed|数量精度/i, file: "number-precision.md", why: "数量精度/长尾小数" },
+  { re: /attributejson|sku|spu|属性列/i, file: "sku-attribute-columns.md", why: "货品 SKU/SPU 属性列" },
+  { re: /opensub|openmicrowindow|showedit|详情窗口/i, file: "open-edit-window-normal-router.md", why: "打开另一单据编辑/详情窗口" },
   { re: /corner|badge|角标/i, file: "card-corner-badge.md", why: "卡片状态角标" },
   { re: /numpad|数字键盘/i, file: "pad-numpad-keyboard.md", why: "pad 端数量输入" },
   { re: /mapper\.xml|only_full_group_by|asynctask|轮询|polling/i, file: "backend-async-polling.md", why: "后端异步任务/新增接口" },
+  { re: /controller|dto|pojo|返回字段/i, file: "backend-field-naming.md", why: "接口返回字段命名" },
 ];
+
+/** 通用检查清单类知识不挂触发词（任何改动都适用，挂上等于每次都提示） */
+const GENERIC_KNOWLEDGE = new Set(["lessons-and-pitfalls.md"]);
+
+/** knowledge/ 下存在但未被任何触发词覆盖的文件（通用类除外），用于暴露索引漂移 */
+function unhintedKnowledge() {
+  try {
+    const files = fs.readdirSync(path.join(__dirname, "knowledge"))
+      .filter((f) => f.endsWith(".md"));
+    const hinted = new Set(KNOWLEDGE_HINTS.map((h) => h.file));
+    return files.filter((f) => !hinted.has(f) && !GENERIC_KNOWLEDGE.has(f));
+  } catch {
+    return [];
+  }
+}
 
 function isRepo(dir) {
   return fs.existsSync(path.join(dir, ".git"));
@@ -63,7 +90,8 @@ function repoStatus(dir) {
   if (out === null) return null;
   const lines = out.split("\n");
   const head = lines[0] || "";
-  const bm = head.match(/^## ([^.\s]+)(?:\.{3}(\S+))?(?:\s+\[(.+)\])?/);
+  // 分支名可能含 `.`（如 release/1.2），不能用 [^.\s] 切；`...` 前的整体才是分支名
+  const bm = head.match(/^## (\S+?)(?:\.{3}(\S+))?(?:\s+\[(.+)\])?$/);
   const branch = bm ? bm[1] : head.replace(/^##\s*/, "");
   const upstream = bm && bm[2] ? bm[2] : null;
   let ahead = 0, behind = 0;
@@ -86,13 +114,35 @@ function repoStatus(dir) {
  * 返回 unknown 时调用方应停下来问，而不是猜构建命令。
  */
 function detectStack(dir) {
-  if (fs.existsSync(path.join(dir, "package-lock.json")))
-    return { stack: "vue2", pm: "npm", build: "npm run build:prod" };
-  if (fs.existsSync(path.join(dir, "pnpm-lock.yaml")))
-    return { stack: "vue3", pm: "pnpm", build: "pnpm build:prod" };
-  if (fs.existsSync(path.join(dir, "pom.xml")))
-    return { stack: "java", pm: "maven", build: "mvn clean package -DskipTests" };
-  return { stack: "unknown", pm: null, build: null };
+  const has = (f) => fs.existsSync(path.join(dir, f));
+  const norm = dir.replace(/\\/g, "/");
+  const npmLock = has("package-lock.json");
+  const pnpmLock = has("pnpm-lock.yaml");
+  const pom = has("pom.xml");
+  const conflict = npmLock && pnpmLock;
+
+  if (pom) return { stack: "java", pm: "maven", build: "mvn clean package -DskipTests", conflict, note: "" };
+
+  // 目录归属优先：已知有越界锁文件的项目（web3 里多出 package-lock、mf-vue2 里多出 pnpm-lock），
+  // 只按锁文件判定会静默选错包管理器，所以先按路径定技术栈。
+  if (/\/0-Web_Code\/web3(\/|$)/.test(norm)) {
+    if (pnpmLock || npmLock)
+      return {
+        stack: "vue3", pm: "pnpm", build: "pnpm build:prod", conflict,
+        note: conflict ? "web3 项目同时存在两个锁文件，按 pnpm 构建（package-lock.json 属越界锁文件）" : "",
+      };
+  }
+  if (/\/0-Web_Code\/(mf-vue2|web2)(\/|$)/.test(norm)) {
+    if (npmLock || pnpmLock)
+      return {
+        stack: "vue2", pm: "npm", build: "npm run build:prod", conflict,
+        note: conflict ? "Vue2 项目同时存在两个锁文件，按 npm 构建（pnpm-lock.yaml 属越界锁文件）" : "",
+      };
+  }
+
+  if (npmLock) return { stack: "vue2", pm: "npm", build: "npm run build:prod", conflict, note: "" };
+  if (pnpmLock) return { stack: "vue3", pm: "pnpm", build: "pnpm build:prod", conflict, note: "" };
+  return { stack: "unknown", pm: null, build: null, conflict, note: "" };
 }
 
 /** 按任意文本（路径、改动文件列表）匹配专项知识触发词，返回去重后的 [{file, why}] */
@@ -104,4 +154,7 @@ function matchKnowledge(text) {
   return hits;
 }
 
-module.exports = { ROOT, DOMAIN_MAP, KNOWLEDGE_HINTS, isRepo, git, repoStatus, detectStack, matchKnowledge };
+module.exports = {
+  ROOT, DOMAIN_MAP, KNOWLEDGE_HINTS, GENERIC_KNOWLEDGE,
+  isRepo, git, repoStatus, detectStack, matchKnowledge, unhintedKnowledge,
+};

@@ -14,6 +14,9 @@
 - 内容较长的字段同样用单行 `el-input` + `size="small"`；确需多行才用 textarea，但要接受该行高度被拉高。
 - **分组标题用 el-divider 带文字**（2026-11-21 确认，基准 D91M01B1）：`<el-divider content-position="left">分组名</el-divider>`，divider 用默认间距（theme-chalk `margin: 24px 0`），**不加页面级 margin 覆盖**。自绘 `.form-section-title` div 写法**已废弃**（仅存量旧页面还有，坑见 §11）。
 - **标题行不用蓝色字体**（2026-11-21 确认）：页面标题 `formTitle` 沿用全局灰（common.scss `#555`），分组标题走 el-divider 默认样式，不用 `#409eff`。
+- **例外：带 easytable 子表的整页编辑页**（2026-12-07 确认，D06M14B1 首件检验）：表头与子表同屏、子表要占高度，表头**可以不用 el-divider 分组横线**（省 divider 上下各 24px 的组间距），一行可以超过 4 个字段（如 `span="4"` 一行 6 个）压缩表头行数；满行统一用同一个 span 值（不 5/4 混排），第一行仍**最多 3 个**——右上角 BillState + BillStatusBar 的遮挡约束不变。参考实现 `mf-stdweb-qms/.../D06/D06M14B1/components/formTemp/editHeader.vue`。
+  - **BillState 的高度会垂到第二行**（日期/NO. 行 + 状态 tag 行约 60px）：遮挡不只发生在第一行，**第二行行尾同样要留白避让**（D06M14B1 实测 6 列铺满时第 5、6 列被状态 tag 压住，二轮返工）。避让写法：第一行 3 个、第二行只放 4 个（4×span4≈66%，右侧 1/3 空），**第三行起才铺满 6×span4**。
+  - **去掉 divider 后行距控制改为直接压 `el-form-item` 下边距**（2026-12-07 D06M14B1 三轮实测）：标准页靠 `.el-row { margin-bottom: -20px }` 抵消 `el-form-item` 默认 22px，但**该页 scoped `::v-deep.custInfo .el-row` 负边距实测不生效**（改 -8px 后行距仍≈52px，等于完全没抵消，页面显空）；改为给 el-form 加一个页面专用类（如 `m14-header`），用**非 scoped 全局样式块**按特定类名直接写 `.m14-header .el-form-item { margin-bottom: 6px; }`，行距 = 控件高 + 6px，稳定可控。同类"scoped 选择器够不到"场景（下拉 popper 挂 body、本页负边距失效）统一用「特定类名 + 全局块」，类名带上模块号避免误伤。
 
 ```vue
 <el-form
@@ -435,3 +438,85 @@ setProbRow(row) {
 ```
 
 **不要**改成 `el-form-item :required="true"` + 提交时 `$message.warning` 手写校验来绕开红框——会丢掉内联提示、未填时字段上没有任何错误标记，2026-11-26 试过已回退（用户要求"未填要提示"）。
+
+## 14. 编辑弹窗子表工具栏（ItemGroupBtns）加自定义按钮（2026-12-07 D06M13B1 实测）
+
+编辑弹窗（formEdit.vue）的子表工具栏是公共组件 `ItemGroupBtns`（`@inksyun/webcomp` 全局注册，formEdit/editItem 里不 import 直接用；源码 `0-Web_Code/web2/inksnpm/inkscommon/inkswebcomp/src/packages/GroupBtns/item.vue`），按钮由 `showcontent` 数组控制：`add / dummy / moveup / movedown / delete / copyrow` 在左侧 el-button-group，`refresh / billstate / column` 在右侧。
+
+组件预留三个插槽：
+
+| 插槽 | 位置 |
+|---|---|
+| `left` | 添加按钮之后、上移之前（中间隔着默认不启用的虚拟品 dummy） |
+| `center` | 删除 / 复制之后、按钮组末尾（若保留 `copyrow`，自绘按钮会排在复制后面） |
+| `right` | 右侧区域最前（刷新按钮之前） |
+
+**「删除正前面」没有现成插槽**——left 与 delete 之间隔着上移/下移。两种做法：
+
+- **不要求「正前面」→ 优先用 `left` 插槽**，零侵入，位置在添加后面。
+- **必须插到删除正前面** → `showcontent` 去掉 `'delete'`，用 `center` 插槽自绘按钮，删除逻辑照组件 `delItem/deleteRows` 复刻（confirm → 按 multipleSelection 的 rownum 从 lst splice → 清空 multipleSelection 与 selectedRowKeys）。最终顺序：添加 上移 下移 导入 删除。
+
+```vue
+<ItemGroupBtns
+  :showcontent="['add', 'moveup', 'movedown', 'refresh', 'billstate', 'column']"
+  ref="itemGroupBtns"
+  :formdata="formdata"
+  :tableForm="tableForm"
+  :formstate="formstate"
+  :lst="lst"
+  :multipleSelection="multipleSelection"
+  @clearSelection="multipleSelection = []; checkboxOption.selectedRowKeys = []"
+  ...
+>
+  <!-- 删除前插入「导入」：原删除按钮内嵌无插槽，showcontent 去 delete 后在此自绘 -->
+  <template slot="center">
+    <el-button
+      type="primary"
+      size="mini"
+      :disabled="formstate == 2"
+      @click.native="importSteps"
+      ><i class="el-icon-upload2" /> 导 入</el-button
+    >
+    <el-button
+      type="danger"
+      size="mini"
+      :disabled="formstate == 2 ? true : multipleSelection.length == 0"
+      @click.native="delItem()"
+      ><i class="el-icon-delete" /> 删 除</el-button
+    >
+  </template>
+</ItemGroupBtns>
+```
+
+```js
+// 删除选中行（原 ItemGroupBtns 内嵌删除逻辑复刻；为把「导入」插到删除前而自绘）
+delItem() {
+  this.$confirm("此操作将永久删除该记录, 是否继续?", "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  })
+    .then(() => {
+      var val = this.multipleSelection;
+      for (var i = 0; i < val.length; i++) {
+        var index = this.lst.findIndex(function (itemI) {
+          return itemI.rownum === val[i].rownum;
+        });
+        if (index != -1) {
+          this.lst.splice(index, 1);
+        }
+      }
+      this.multipleSelection = [];
+      this.checkboxOption.selectedRowKeys = [];
+    })
+    .catch(() => {});
+},
+```
+
+要点：
+
+- 自绘按钮样式照抄组件内写法：`type="primary"/"danger"`、`size="mini"`、`<i class="el-icon-xxx" /> 文字`，与原生按钮视觉一致；`disabled` 同样按 `formstate == 2`（已审核只读）拦截。
+- 自绘按钮的 click 里写业务逻辑即可（本例 `importSteps`：本地补齐 D1~D8 缺失阶段行，随保存一起提交，不单独调接口）。
+- **不要改 npm 包源码加插槽**——要重新发布 `@inksyun/webcomp`，影响所有产品线。
+
+参考实现：`mf-stdweb-qms/src/views/modules/D06/D06M13B1/components/formTemp/editItem.vue`（showcontent 去 delete + center 插槽自绘导入/删除）。另外，这次需求里用户说的「edit」曾被错锚到同模块的详情抽屉 drawFormEdit——模块内同姓编辑形态的指代甄别见 `lessons-and-pitfalls.md` 第三节/第五节。

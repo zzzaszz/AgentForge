@@ -28,20 +28,22 @@
 
 | 场景触发 | 读哪个 |
 |---|---|
-| **做「单元格可编辑」的表格——标准样式在文档第 7 节，照抄即可**（ve-table 列表页、单元格内嵌下拉/时间选择、表格高度塌缩、列设置 SetColums）；**表格高度贴不到视口底/分页器不可见（固定扣除值换环境失效）、左侧分组树未贴到页面最下方/分组树高度（容器+分组树+表格三处一次实测派生，看第 9 节①补）、弹窗固定 max-height 空白行/高度跳变/底部溢出、长文本换行撑破固定高度——看第 9 节**（高度一律 DOM 实测，不写死扣除值）；**单元格内嵌下拉点击后整格上移/文字被裁——看第 8 节**（内嵌控件的列不能开 overflow） | `.claude\knowledge\ve-table-and-list.md` |
+| **ve-table 列表页/单元格可编辑/列设置 SetColums/表格高度塌缩——标准样式看第 7 节，照抄即可；表格高度贴不到视口底、分页器不可见、左侧分组树高度、弹窗 max-height 空白行/跳变/溢出、抽屉/页签内容区高度、表格行少却空白或双滚动条——看第 9 节（高度一律 DOM 实测，不写死扣除值）；单元格内嵌下拉点击后整格上移/文字被裁——看第 8 节** | `.claude\knowledge\ve-table-and-list.md` |
 | **列表页要做搜索/高级搜索/常用场景——一律用后端场景搜索：`Scene` + `SearchForm` 全局组件 + `$search`/`$advancedSearch`，条件走 `scenedata`/`searchdata` 由后端 `getAllFilter()` 转 SQL；**不要自己写 el-form 拼 SearchPojo**（字段硬编码必失效），先读再动手 | `.claude\knowledge\list-page-search.md` |
+| **列表页要加「分组」功能/左侧分组树（单层或多级）——分组数据一律走通用分组 `/system/SYSM07B8/getListByModuleCode`（CiBillGroup 表按 ModuleCode 隔离），不新建域内分组表、不复用 goods 的 Mat_Group；树数据/维护弹窗 group.vue/业务表挂分组快照字段/SearchPojo 过滤，全套照抄，先读再动手（2026-12-07 用户确认）** | `.claude\knowledge\general-group-sysm07b8.md` |
 | 附件上传/预览/下载、字段级单文件反向关联附件 | `.claude\knowledge\file-upload-preview.md` |
 | 云打印 printWebBill、锐浪 Grid++Report 报文、打印次数 | `.claude\knowledge\cloud-print.md` |
 | 子表打印不出来 / 只有表头没有行 / 锐浪模板表名排查 | 先读 `.claude\knowledge\cloud-print.md` 的「坑④」，再看 `cloud-print-subreport-case.md`（E09M06B1 各版本对照） |
 | E09 系列 formEdit.vue 保存子表、`getParam` | `.claude\knowledge\vue2-form-save.md` |
-| **设计/改 Vue2 微应用编辑(edit)页面表头——第一行最多 3 个 span5（多了挡右上角 BillState），下面每行最多 4 个 span5；billdate/refno 不重复显示；日期字段默认 today；备注/经办人/创建人审核人放 formTemp/index.js 的 footer；editItem 子表与列表页表格内容默认居中；**dialog 形式的编辑弹窗默认 width="40%" top="10vh"（§12），行距用表单项默认 22px、不要再套整页的 -20px 负边距；联想下拉做必填时选中后残留红框/必填提示不清，按 §13 处理**；operate.js 只放删除/中止作废，不放打印审核（外层 EditGroupBtns 已有）；列表和编辑页的日期字段统一 dateFormat 格式化；列表枚举/状态/是否审核与 edit 页下拉口径一致（中文 label、el-tag）——先读再动手**；**编辑页顶部加操作类按钮——放进「操作」下拉（operate.js 的 operateBar + formEdit.vue 同名方法），不在 EditGroupBtns 旁加独立 el-button；showcontent 控制按钮区、clickMethods 分发、formstate 0新增/1编辑、前端不写权限判断见 §6** | `.claude\knowledge\edit-page-layout.md` |
+| **设计/改 Vue2 编辑(edit)页表头与顶部按钮——栅格 span5 上限、日期默认 today、footer 字段、dialog 弹窗默认规格（§12）、行距坑（§11）、联想下拉必填校验（§13）、操作下拉 operate.js（§6）、列表与编辑页字段口径一致——先读再动手** | `.claude\knowledge\edit-page-layout.md` |
 | **卡片右上角"角标"（状态斜角标）——"角标"默认指这套样式，先读再动手** | `.claude\knowledge\card-corner-badge.md` |
 | **pad 端数量输入/虚拟数字键盘（numpad）——排列固定 4 列，三种现成实现照抄，先读再动手** | `.claude\knowledge\pad-numpad-keyboard.md` |
 | **数量/金额相减出现长尾小数（0.30000000000000004）、要展示或回传"需求-已领""总投-完成-MRB"等差值、数量默认两位小数——先读再动手** | `.claude\knowledge\number-precision.md` |
-| **写后端"异步任务 + 前端轮询"接口、新增 Controller 接口或 mapper 方法——三段式标准样板照抄，四条编码规范先读再动手** | `.claude\knowledge\backend-async-polling.md` |
+| **写后端"异步任务 + 前端轮询"接口、新增 Controller 接口或 mapper 方法——三段式标准样板照抄，四条编码规范先读再动手；前端调用的接口后端 404/疑缺接口要补全、接口名对不上、云打印 weburl 路径不存在——先核对前后端接口名词序差异（printBatchWebBill/printWebBatchBill 两词序全仓库混用），能复用父类已有接口就改前端 URL 一行，不新增后端** | `.claude\knowledge\backend-async-polling.md` |
 | **表格要显示货品 SKU/SPU 属性（attributejson）、"SKU 显示""货品属性列"——标准做法照抄，列必须常驻（即使当前页无数据），先读再动手** | `.claude\knowledge\sku-attribute-columns.md` |
 | **动手改代码之前**（尤其：同一问题被反复返工、改日期/时间显示、写"改数据后刷新 UI"的逻辑）——内含动手前检查清单 | `.claude\knowledge\lessons-and-pitfalls.md` |
 | **列表页要打开另一单据的编辑/详情窗口（点行内链接/关联单号）——优先页内组件切换（v-if 全页替换，同自己单据 showEdit 模式），**不用微前端 openMicroWindow/opensub 微窗口**（删除/保存后外层刷新回调链静默失效），**路由跳转 ED 详情页慎用**（微前端内 $ismicroapp 误读 $wujie.props 导致白屏），先读再动手 | `.claude\knowledge\open-edit-window-normal-router.md` |
+| **后端接口返回给前端的字段命名——一律全小写（如 `statusbarjson`，不要 `statusBarJson`/`status_bar_json`）；数据库列名不受限——写返回 DTO/Pojo 时先读** | `.claude\knowledge\backend-field-naming.md` |
 
 ---
 
@@ -210,7 +212,7 @@ mvn clean package -DskipTests
 - 根目录 `D:\0-caoshi` 本身**是一个 Git 仓库**（remote `AgentForge.git`，2026-10-06 实测仅 1 个提交 `初始化AI工作区配置`，跟踪的是 AI 配置与文档，不含业务代码），各子项目又各自独立 Git（内网 GitLab `git.inksdev.com` / `192.168.99.92`）；因此改业务代码仍须 `cd` 进具体仓库，根目录的 `/review`、diff 类流程只对根仓库自身（配置/文档）有效。
 - **文档存放约定**（2026-11-26 用户确认）：未指定位置的文档（开发文档、方案总结、原型等）默认建在 `文档\` 根下，**不要直接放进 `文档\2025\` 或 `文档\2026\`**；用户验证后会自行移入对应年份目录。
 - 前端目录普遍含巨量 `node_modules`（已装约 34 处）。根目录 `.ignore` 已配置 ripgrep 忽略规则（`node_modules/`、`target/`、`dist/`、`.nuxt/` 等），**新增忽略项请改这个文件**。`.ignore` 只兜住匹配、兜不住遍历：**根目录裸 Glob（如 `**/*`）实测 20 秒超时**，Glob/Grep 一律传 `path` 缩小到具体仓库/子目录。
-- `.claude\settings.json` 已配置只读命令白名单；deny 硬禁止 `git reset --hard` / `git clean` / `git checkout --` / `git restore` / `git push --force` / `git push -f`，以及对盘根目录的 `rm -rf`。2026-09-30 起 `node -e` / `rm` / `git commit` / `git push` 已从 ask 列表移除，改由 auto 模式判断——**这不等于已获授权**：推送前仍须明确要求，规则见本文件下方「Git 提交/推送规则」。该文件另注册了工作日志 hook（见下条）。
+- `.claude\settings.json` 已配置只读命令白名单；deny 硬禁止 `git reset --hard` / `git clean` / `git checkout --` / `git restore` / `git push --force` / `git push -f`，以及对盘根目录的 `rm -rf`。2026-09-30 起 `node -e` / `rm` / `git commit` / `git push` 已从 ask 列表移除，改由 auto 模式判断——**这不等于已获授权**：推送前仍须明确要求，规则见本文件下方「Git 提交/推送规则」。该文件另注册了两个 hook：工作日志（见下条）与写操作守卫 `guard-writes.js`（PreToolUse，禁止用 Write/Edit 改 `工作日志/`、`dbhub.toml` 与 `.state` 暂存）。`git add` 已从 allow 移到 ask，`npm install` 已补进 ask。
 - **修改代码前先拉取**（2026-09-30 用户确认）：每个涉及改代码的任务，动手前先在目标仓库检查 `git status` 与当前分支，工作区干净才 `git pull`；有未提交改动、冲突风险或拉取到新内容时，先向用户说明再继续（各子仓库独立 Git，需 `cd` 进对应仓库）。
 - **通用行为与安全约束在根目录 `AGENTS.md`**（Claude 与 Codex 共用）：执行权限分级（L1 只读 / L2 可逆修改 / L3 高风险逐项确认）、数据库默认只读、修改前检查清单、证据与假设管理、测试与验证要求、多产品线兼容性保护，以及自动化脚本清单。改代码、查数据库前按需读取，本文件不重复正文。
 - **自动化检查脚本在 `.claude\scripts\`**（node，已入命令白名单）：改代码前跑 `pre-change-check.js`，改完跑 `verify-change.js`，推送前跑 `final-review.js`，跨仓定位用 `repo-map.js`；公共逻辑在 `lib.js`，检查逻辑只有这一份，不要在对话里另写一套。
@@ -224,9 +226,9 @@ mvn clean package -DskipTests
   3. 用户要求推送时**先拉取、再推送**：先执行 `git pull`（或 `git fetch` 后确认差异）。
   4. **若拉取到新内容**（远端有新提交、或产生合并/冲突），**必须先向用户说明**——拉到了哪些提交、是否冲突、如何处理——确认后再 `git push`。
   5. **提交/推送不派子代理**（2026-11-18 用户确认）：git 提交、推送相关操作直接在主会话执行，不使用 repo-shipper 等子代理；其余规则（点名 add、纯中文信息、先 pull、新内容先说明）照常适用。
-- **工作日志**：根目录 `工作日志.md` 自动记录每次工作（时间/任务/涉及/结果/耗时/tokens/费用，每天表格下方一行小字合计）。由 `.claude\hooks\work-log.js` 实现，挂在 `UserPromptSubmit` + `Stop` 两个事件上，两段式——前者暂存用户请求与 transcript 行号，后者消费并追加一行后删除暂存，因此**每个请求最多一行**。脚本用 node。注意 `Stop` 是每轮响应触发而非会话结束。
+- **工作日志**：按周记录到 `工作日志/YYYY-MM/YYYY-MM-DD_YYYY-MM-DD.md`（周一~周日一个文件，按月一个文件夹，说明见 `工作日志/README.md`），自动记录每次工作（时间/任务/涉及/结果/耗时/tokens/费用，每天表格下方一行小字合计）。由 `.claude\hooks\work-log.js` 实现，挂在 `UserPromptSubmit` + `Stop` 两个事件上，两段式——前者暂存用户请求与 transcript 行号，后者消费并追加一行后删除暂存，因此**每个请求最多一行**。脚本用 node。注意 `Stop` 是每轮响应触发而非会话结束。
   - 用量三列靠 Stop 时回读 transcript 统计。**该 JSONL 格式为 internal、随版本变化，但此处是唯一数据源**，故解析逻辑集中在 `sumTurn()` / `scanFile()` 两个函数里；若某天这三列集体记 `-`，先怀疑 transcript 结构变了，看这两处而非全文件。已知必须处理的两点：同一 `message.id` 会拆成多行且每行带相同 `usage`（**必须去重**），子代理用量在 `<session>/subagents/*.jsonl` 而非主文件。
   - 费用单价表在 `.claude\hooks\pricing.json`（Flash / Pro 两个模型，含旧模型名别名）。**高峰/空闲分档**：高峰为北京时间周一至周五 9-12、14-18 点，空闲价 = 高峰价一半，配置里只写高峰价即自动折半；判档逐条按消息自身时间戳做，跨时段的长轮次不会被整轮一刀切。时段规则在 `peakHours` 段，改它不用动脚本。模型没配价则记 `-`。「时间」列带档位标记 `峰`/`谷`/`峰谷`（跨档），与费用列同源，二者永远一致。
-  - **不要主动维护该文件**；要调格式或过滤规则改 `work-log.js`。
+  - **不要主动维护周文件**；要调格式、存储布局或过滤规则改 `work-log.js`。
 - `0-Web_Code\web2\0-wkspace\` 名为 wkspace 但**不是临时目录**，里面的 `ui-omsweb` / `ui-oneweb-sot` 是活跃仓库，勿当垃圾清理。
 - `tmpclaude-*-cwd` 是 Claude Code 早期版本留在工作目录里的 38 字节路径标记文件，已清理；新出现可直接删。

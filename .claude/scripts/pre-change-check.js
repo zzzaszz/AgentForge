@@ -17,7 +17,7 @@
  */
 
 const path = require("path");
-const { isRepo, repoStatus, detectStack, matchKnowledge } = require("./lib");
+const { isRepo, repoStatus, detectStack, matchKnowledge, unhintedKnowledge } = require("./lib");
 
 function main() {
   const argv = process.argv.slice(2);
@@ -70,6 +70,7 @@ function done(result, json) {
     console.log(JSON.stringify(result, null, 2));
     return;
   }
+  const missing = unhintedKnowledge();
   const lines = [
     `仓库: ${result.repo}`,
     `结论: ${result.conclusion} —— ${result.reason}`,
@@ -82,8 +83,12 @@ function done(result, json) {
     result.stack && result.stack.stack !== "unknown"
       ? `技术栈: ${result.stack.stack}（验证命令 ${result.stack.build}）`
       : null,
+    result.stack && result.stack.note ? `技术栈提示: ${result.stack.note}` : null,
     result.knowledgeHints.length
       ? `命中专项知识（动手前先读）:\n${result.knowledgeHints.map((k) => `  .claude/knowledge/${k.file} —— ${k.why}`).join("\n")}`
+      : null,
+    missing.length
+      ? `知识索引待补（.claude/knowledge/ 下有文件没有触发词）: ${missing.join("、")}\n  → 新增知识后在 lib.js 的 KNOWLEDGE_HINTS 里登记，或加入 GENERIC_KNOWLEDGE`
       : null,
   ].filter(Boolean);
   console.log(lines.join("\n"));

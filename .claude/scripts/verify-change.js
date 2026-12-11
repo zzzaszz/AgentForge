@@ -35,6 +35,7 @@ function main() {
   console.log(`仓库: ${repo}`);
   console.log(`分支: ${st.branch}（脏文件 ${st.files.length}）`);
   console.log(`技术栈: ${stack.stack}`);
+  if (stack.note) console.log(`技术栈提示: ${stack.note}`);
 
   // 1. 变更范围
   if (st.files.length) {

@@ -1,5 +1,6 @@
 # ripgrep 忽略规则（Claude Code 的 Grep/Glob 也会读取）
-# 本目录不是 git 仓库，.gitignore 不生效，故用 .ignore 兜住搜索性能
+# 根目录是 git 仓库（只跟踪 AI 配置与文档），但 .gitignore 不按搜索性能裁剪；
+# 这里额外兜住大目录与自动生成的日志，避免 Grep/Glob 扫到无关内容
 
 # 依赖与构建产物
 node_modules/
@@ -27,9 +28,10 @@ runtimes/
 *.suo
 *.user
 
-# Claude 临时目录
+# Claude 临时目录与自动生成日志
 tmpclaude-*-cwd/
 .playwright-mcp/
+工作日志/
 
 # 大体积二进制/压缩包
 *.exe

@@ -48,10 +48,10 @@
       "Bash(git stash list)",
       "Bash(git fetch:*)",
       "Bash(git pull:*)",
-      "Bash(git add:*)",
       "mcp__dbhub__execute_sql"
     ],
     "ask": [
+      "Bash(npm install:*)",
       "Bash(npm uninstall:*)",
       "Bash(pnpm install:*)",
       "Bash(pnpm remove:*)",
@@ -63,12 +63,11 @@
       "Bash(git switch:*)",
       "Bash(git tag:*)",
       "Bash(git branch -D:*)",
+      "Bash(git add:*)",
       "Bash(rmdir:*)",
       "Bash(del:*)",
       "Bash(rd:*)",
       "Bash(mv:*)",
-      "Bash(curl:*)",
-      "Bash(wget:*)",
       "Bash(docker:*)",
       "Bash(docker-compose:*)",
       "Bash(scp:*)",
@@ -88,6 +87,18 @@
     ]
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-writes.js\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "matcher": "",

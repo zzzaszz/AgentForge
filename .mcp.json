@@ -9,7 +9,7 @@
         "--",
         "npx",
         "-y",
-        "@bytebase/dbhub",
+        "@bytebase/dbhub@2.2.0",
         "--config",
         "D:/0-caoshi/dbhub.toml"
       ]

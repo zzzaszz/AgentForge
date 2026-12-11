@@ -1,6 +1,6 @@
 # 后端异步任务 + 轮询标准模式与 Controller 编码规范
 
-> 触发：**写"后端异步任务 + 前端轮询"接口、新增 Controller 接口或 mapper 方法时先读再动手**。
+> 触发：**写"后端异步任务 + 前端轮询"接口、新增 Controller 接口或 mapper 方法时先读再动手**；**前端调用的接口后端 404、怀疑后端缺接口时，先读第四节再动手**。
 > 标准样板：`0-SvcCode\OMS\inks-service-store-master\inks-service-std-store` 的
 > `controller\D04M08B1Controller.java`（`quickBackflush` / `quickBackflushByMat` / `getCreateState`）与
 > `service\impl\MatRequisitionServiceImpl.java`（`createAsync` / `createAsyncByMat` / `doCreateAsync`，约 895-1004 行）。
@@ -160,3 +160,36 @@ try {
 - [ ] 状态字段全部小写开头（code/msg/startTime/endTime/count/skipCount/skips/bills/error）
 - [ ] `getLoginUser` 在 try 之外单独一行
 - [ ] 新 mapper 方法名是完整单词，无自造缩写
+
+---
+
+## 四、前端调用的接口在后端 404：先核对接口名，再谈补接口
+
+> 触发：前端调用的接口后端 404、怀疑"后端缺接口"准备补 Controller 接口时，先读本节。
+
+**结论：「前端调用的接口在后端 404」≠「后端缺接口」。** 判"缺"之前，先全量核对前端调用的 URL 清单与后端（**父类 + 子类** Controller）已有的 `@RequestMapping` 清单，逐一精确对照，特别注意**词序、大小写、单复数差异**。发现近似名时优先怀疑是前端笔误/词序差异，改前端 URL 一行即可复用已有接口。
+
+### 案例：printBatchWebBill / printWebBatchBill 词序坑（2026-12-09）
+
+前端 PrintServer 的 `weburl` 写 `/D03M06B1PRE/printBatchWebBill`，而后端父类 `BuyPrepaymentsController` 的批量云打印接口是 `/printWebBatchBill`（词序 BatchWeb vs WebBatch）。继承链上确实没有 `printBatchWebBill`，据此误判"后端缺接口"，在子类照抄父类约 90 行实现新增了该路径；返工两轮后才确认父类接口的请求方式（POST）与 body（id 数组）完全匹配——最终前端 `weburl` 改一个词序、后端新增的方法和 import 全部删除还原，零改动。
+
+**为什么这个坑特别容易踩**：两种词序在仓库里**混用且无规律**——同为 SA 系 Controller，`BuyPrepaymentsController` / `BuyVoucherController` / `MatRequisitionController` 用 `printWebBatchBill`，`FmPayapplyController` / `BuyPlanController` / `D01M03B1Controller` 以及 OMS eam 全系用 `printBatchWebBill`。**凭相邻单据、凭别的仓库的名字推断当前接口名必翻车**，只能 Grep 当前服务的父类 + 子类确认。
+
+### 核对手法（判"缺"之前逐条做）
+
+1. 前端：Grep 模块目录下所有 `/<模块码>/[A-Za-z]+` 形态的调用清单（PrintServer `weburl`、axios 调用等都搜出来）。
+2. 后端：Grep **父类 + 子类** Controller 的 `RequestMapping\(value` 清单——注意继承链，路径可能挂在父类，只在子类文件里搜会漏。
+3. 两边人工逐一精确对照；看到长得像的名字，先按词序/拼写差异验证。**验证等价不只看名字像**：请求方式（GET/POST）、参数签名、body 结构完全匹配才算等价接口。
+
+### 补接口方案优先级
+
+1. **改前端 URL 指向已有等价接口（推荐）**——一行改动，后端零改动。
+2. **后端在子类新增接口**——确认前后端确实都缺时才走这条。
+
+### 若确认后端真缺：子类照抄父类方法的惯例（SA 系及同风格仓库）
+
+需要在子类实现与父类同逻辑的方法（print 系列等）时，仓库惯例是**完整照抄父类方法体**——每个单据的 print 系列都是完整副本，没有差分点也不嫌重复，**不用 `this.` 转发父类方法**。照抄时：
+
+- 补齐所需 import；
+- 注解（`@PreAuthorize`、`@ApiOperation`）与父类保持一致；
+- 子类已有的 `@Resource` 够用就不新增注入。
