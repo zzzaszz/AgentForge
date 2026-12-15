@@ -32,7 +32,7 @@
 | **列表页要做搜索/高级搜索/常用场景——一律用后端场景搜索：`Scene` + `SearchForm` 全局组件 + `$search`/`$advancedSearch`，条件走 `scenedata`/`searchdata` 由后端 `getAllFilter()` 转 SQL；**不要自己写 el-form 拼 SearchPojo**（字段硬编码必失效），先读再动手 | `.claude\knowledge\list-page-search.md` |
 | **列表页要加「分组」功能/左侧分组树（单层或多级）——分组数据一律走通用分组 `/system/SYSM07B8/getListByModuleCode`（CiBillGroup 表按 ModuleCode 隔离），不新建域内分组表、不复用 goods 的 Mat_Group；树数据/维护弹窗 group.vue/业务表挂分组快照字段/SearchPojo 过滤，全套照抄，先读再动手（2026-12-07 用户确认）** | `.claude\knowledge\general-group-sysm07b8.md` |
 | 附件上传/预览/下载、字段级单文件反向关联附件 | `.claude\knowledge\file-upload-preview.md` |
-| 云打印 printWebBill、锐浪 Grid++Report 报文、打印次数 | `.claude\knowledge\cloud-print.md` |
+| 云打印 printWebBill、锐浪 Grid++Report 报文、打印次数、**模板新增字段打印空白 / 模板参数取不到值 / `[#字段#]` 占位符排查 / grf 参数块声明** | `.claude\knowledge\cloud-print.md`（参数继承看「坑⑤」） |
 | 子表打印不出来 / 只有表头没有行 / 锐浪模板表名排查 | 先读 `.claude\knowledge\cloud-print.md` 的「坑④」，再看 `cloud-print-subreport-case.md`（E09M06B1 各版本对照） |
 | E09 系列 formEdit.vue 保存子表、`getParam` | `.claude\knowledge\vue2-form-save.md` |
 | **设计/改 Vue2 编辑(edit)页表头与顶部按钮——栅格 span5 上限、日期默认 today、footer 字段、dialog 弹窗默认规格（§12）、行距坑（§11）、联想下拉必填校验（§13）、操作下拉 operate.js（§6）、列表与编辑页字段口径一致——先读再动手** | `.claude\knowledge\edit-page-layout.md` |

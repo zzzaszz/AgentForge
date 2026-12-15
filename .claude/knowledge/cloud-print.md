@@ -77,3 +77,27 @@ for f in glob.glob('*.grf'):
 把 ptJson 打日志或抓前端 WS 下发的 data，直接比对节点名和行数，比在锐浪设计器里猜快得多。
 
 另注意：**后端改动必须重新编译部署**，别拿旧包的报文下结论（报文节点大小写与当前代码不一致就说明跑的是旧包）。
+
+## 7. 坑⑤（新增表头字段打印空白 / 模板 `[#字段#]` 取不到值：参数声明只加在子报表无效）
+
+2026-12-15 D06M05B1 出货检验报告（`Qms_OqcReports` 新增 `ItemSpec/CriticalAc/MajorAc/MinorAc`）实测。
+
+**机制（COM 实证）**：`printWebBill` 报文根节点 `Master` 对象（表头 map，字段全小写）的字段，由 Grid++Report COM `LoadDataFromXML` **只往主报表 `Report.Parameters` 填充**，按参数名大小写不敏感匹配（`criticalaql`→`CriticalAql`）。子报表（SubReport 内嵌 Report）里 `[#X#]` 的值来自父报表**同名参数继承**，前提是子报表自己的 `Items Parameter` 也声明了同名参数。
+
+**坑的形态**：一个 `.grf` 文件内含多个 `Object Report`（主报表 + 每个 `Type=SubReport` 控件后面紧跟的内嵌子报表 Report，都从列 0 开始写）；每个 Report 各有独立的 `Items Parameter` 块。新表头字段的参数只加到了子报表的参数块（如 SubPtAql）而**漏了主报表参数块** → 主报表 Parameters 集合里没有这个名字 → 报文有值也灌不进去 → 票面该格永远空白。旧字段（CriticalAql）两处都有所以一直正常。
+
+**正确做法**：
+1. 新增表头字段要打印，先在报文 Master 里保证有值（Pojo 字段全小写 + `BeanUtils.beanToMap` 自动带入）；表头字段不在 Item/Aql/photo 记录集行里，别指望从子报表记录集取。
+2. 模板里**主报表的 `Items Parameter` 块**必须声明该参数（与 JSON 字段同构，大小写不敏感）；若占位符 `[#X#]` 画在子报表里，子报表的 `Items Parameter` 块也要声明同名项（值继承自父报表）。
+3. 占位符语法严格是 `[#字段名#]`；写成 `[#{字段名}#]` 多一对花括号 Grid++ 不解析（设计器重新保存时常被直接丢弃），这是第一层坑，修完语法仍空白就查参数块声明。
+
+**验证手法（别再盲猜）**：本机已注册 Grid++Report 6 COM（CLSID `F9364159-6AED-4F9C-8BAF-D7C7ED6160A8`，`D:\Grid++Report 6\x64\gregn6x64.dll`）。写个 net8 C# 小控制台：
+```csharp
+dynamic rpt = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("F9364159-6AED-4F9C-8BAF-D7C7ED6160A8")));
+rpt.LoadFromStr(File.ReadAllText(grfPath));          // 加载模板
+rpt.LoadDataFromXML(File.ReadAllText(jsonPath));     // 灌入与 printWebBill 同构的 {Master:{...},Item:[...],Aql:[...],photo:[...]}
+dynamic ps = rpt.Parameters;                         // 遍历 Count / ItemAt(i) / Name / DisplayText / IsNull
+```
+对比主报表参数个数与值即可实证（注意 `ps.ItemAt(0)` 为空，从 1 开始；COM 的 `Release()` 动态调用会报错可忽略）。可同时导出 DB 模板正文排查：`SELECT GrfData FROM CiReports WHERE ModuleCode='<printcode>'`。
+
+**模板存储与 ptid**：DB 表 `CiReports`（`ModuleCode` = printcode 如 `D06M05B1Edit`，`GrfData` = 模板正文）。前端 `PrintServer.printButton` 调 `/system/SYSM07B3/getListByModuleCode?code=<printcode>` 后取 `data[0].id` 作 ptid；该接口按 `RowNum` 排序并顺带刷新 Redis `report_codes:{id}`（12 小时）。**改模板必须更新现有记录，不要「新增」**——同 code 多条记录且 RowNum 都常为 0 时排序不稳，每次打印取到的 ptid 都不一样（「ptid 每次都不同」就是这个）。
