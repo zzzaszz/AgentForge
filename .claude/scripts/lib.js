@@ -50,6 +50,7 @@ const KNOWLEDGE_HINTS = [
   { re: /numpad|数字键盘/i, file: "pad-numpad-keyboard.md", why: "pad 端数量输入" },
   { re: /mapper\.xml|only_full_group_by|asynctask|轮询|polling/i, file: "backend-async-polling.md", why: "后端异步任务/新增接口" },
   { re: /controller|dto|pojo|返回字段/i, file: "backend-field-naming.md", why: "接口返回字段命名" },
+  { re: /wk_wipnote|wk_wipqty|wipqty|workuid|workrefno|过数|加工单/i, file: "wip-and-wipqty-by-workno.md", why: "WIP/过数记录以加工单号为准" },
 ];
 
 /** 通用检查清单类知识不挂触发词（任何改动都适用，挂上等于每次都提示） */

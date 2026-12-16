@@ -44,6 +44,7 @@
 | **动手改代码之前**（尤其：同一问题被反复返工、改日期/时间显示、写"改数据后刷新 UI"的逻辑）——内含动手前检查清单 | `.claude\knowledge\lessons-and-pitfalls.md` |
 | **列表页要打开另一单据的编辑/详情窗口（点行内链接/关联单号）——优先页内组件切换（v-if 全页替换，同自己单据 showEdit 模式），**不用微前端 openMicroWindow/opensub 微窗口**（删除/保存后外层刷新回调链静默失效），**路由跳转 ED 详情页慎用**（微前端内 $ismicroapp 误读 $wujie.props 导致白屏），先读再动手 | `.claude\knowledge\open-edit-window-normal-router.md` |
 | **后端接口返回给前端的字段命名——一律全小写（如 `statusbarjson`，不要 `statusBarJson`/`status_bar_json`）；数据库列名不受限——写返回 DTO/Pojo 时先读** | `.claude\knowledge\backend-field-naming.md` |
+| **WIP 与过数记录（`Wk_WipNote` / `Wk_WipQty`）的关联、汇总、匹配——一律以加工单号为准（加工单号即 `WorkUid`），不用各自的 `RefNo`（WIP 单号 / 过数单号）——写相关 SQL 或报表口径时先读** | `.claude\knowledge\wip-and-wipqty-by-workno.md` |
 
 ---
 
