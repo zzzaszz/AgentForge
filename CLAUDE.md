@@ -28,7 +28,7 @@
 
 | 场景触发 | 读哪个 |
 |---|---|
-| **ve-table 列表页/单元格可编辑/列设置 SetColums/表格高度塌缩——标准样式看第 7 节，照抄即可；表格高度贴不到视口底、分页器不可见、左侧分组树高度、弹窗 max-height 空白行/跳变/溢出、抽屉/页签内容区高度、表格行少却空白或双滚动条——看第 9 节（高度一律 DOM 实测，不写死扣除值）；单元格内嵌下拉点击后整格上移/文字被裁——看第 8 节** | `.claude\knowledge\ve-table-and-list.md` |
+| **ve-table 列表页/单元格可编辑/列设置 SetColums/表格高度塌缩——标准样式看第 7 节，照抄即可；表格高度贴不到视口底、分页器不可见、左侧分组树高度、弹窗 max-height 空白行/跳变/溢出、抽屉/页签内容区高度、表格行少却空白或双滚动条、弹性区块表格高度校准（ve-table height 与 max-height 差值非常量）、表格补空行撑满到底——看第 9 节（高度一律 DOM 实测，不写死扣除值）；单元格内嵌下拉点击后整格上移/文字被裁——看第 8 节** | `.claude\knowledge\ve-table-and-list.md` |
 | **列表页要做搜索/高级搜索/常用场景——一律用后端场景搜索：`Scene` + `SearchForm` 全局组件 + `$search`/`$advancedSearch`，条件走 `scenedata`/`searchdata` 由后端 `getAllFilter()` 转 SQL；**不要自己写 el-form 拼 SearchPojo**（字段硬编码必失效），先读再动手 | `.claude\knowledge\list-page-search.md` |
 | **列表页要加「分组」功能/左侧分组树（单层或多级）——分组数据一律走通用分组 `/system/SYSM07B8/getListByModuleCode`（CiBillGroup 表按 ModuleCode 隔离），不新建域内分组表、不复用 goods 的 Mat_Group；树数据/维护弹窗 group.vue/业务表挂分组快照字段/SearchPojo 过滤，全套照抄，先读再动手（2026-12-07 用户确认）** | `.claude\knowledge\general-group-sysm07b8.md` |
 | 附件上传/预览/下载、字段级单文件反向关联附件 | `.claude\knowledge\file-upload-preview.md` |
@@ -41,9 +41,11 @@
 | **数量/金额相减出现长尾小数（0.30000000000000004）、要展示或回传"需求-已领""总投-完成-MRB"等差值、数量默认两位小数——先读再动手** | `.claude\knowledge\number-precision.md` |
 | **写后端"异步任务 + 前端轮询"接口、新增 Controller 接口或 mapper 方法——三段式标准样板照抄，四条编码规范先读再动手；前端调用的接口后端 404/疑缺接口要补全、接口名对不上、云打印 weburl 路径不存在——先核对前后端接口名词序差异（printBatchWebBill/printWebBatchBill 两词序全仓库混用），能复用父类已有接口就改前端 URL 一行，不新增后端** | `.claude\knowledge\backend-async-polling.md` |
 | **表格要显示货品 SKU/SPU 属性（attributejson）、"SKU 显示""货品属性列"——标准做法照抄，列必须常驻（即使当前页无数据），先读再动手** | `.claude\knowledge\sku-attribute-columns.md` |
+| **后端读写系统参数（`module.*`/`system.*`/`platform.*`）、看到 `InksConfigThreadLocal` 或 `@InksConfig`、Service 层要取 CiConfig 参数——默认走 `systemFeignService.getConfigValue(key,tid,token)`，ThreadLocal 只在标了注解的 Controller 入口有效；抽公共方法时核对隐式上下文——先读再动手** | `.claude\knowledge\backend-system-config-read.md` |
 | **动手改代码之前**（尤其：同一问题被反复返工、改日期/时间显示、写"改数据后刷新 UI"的逻辑）——内含动手前检查清单 | `.claude\knowledge\lessons-and-pitfalls.md` |
 | **列表页要打开另一单据的编辑/详情窗口（点行内链接/关联单号）——优先页内组件切换（v-if 全页替换，同自己单据 showEdit 模式），**不用微前端 openMicroWindow/opensub 微窗口**（删除/保存后外层刷新回调链静默失效），**路由跳转 ED 详情页慎用**（微前端内 $ismicroapp 误读 $wujie.props 导致白屏），先读再动手 | `.claude\knowledge\open-edit-window-normal-router.md` |
 | **后端接口返回给前端的字段命名——一律全小写（如 `statusbarjson`，不要 `statusBarJson`/`status_bar_json`）；数据库列名不受限——写返回 DTO/Pojo 时先读** | `.claude\knowledge\backend-field-naming.md` |
+| **写任何会显示给用户的文案（提示语、追溯链/断链说明、区块数据、错误 message、placeholder/空态文案）——不得出现数据库表名/字段名（如 `Wk_WorksheetItem.MachUid`），一律业务语言；注释/SQL/接口参数里的表名不算违规，先读再动手** | `.claude\knowledge\visible-text-no-db-names.md` |
 | **WIP 与过数记录（`Wk_WipNote` / `Wk_WipQty`）的关联、汇总、匹配——一律以加工单号为准（加工单号即 `WorkUid`），不用各自的 `RefNo`（WIP 单号 / 过数单号）——写相关 SQL 或报表口径时先读** | `.claude\knowledge\wip-and-wipqty-by-workno.md` |
 
 ---
