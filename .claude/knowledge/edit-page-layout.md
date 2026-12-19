@@ -520,3 +520,48 @@ delItem() {
 - **不要改 npm 包源码加插槽**——要重新发布 `@inksyun/webcomp`，影响所有产品线。
 
 参考实现：`mf-stdweb-qms/src/views/modules/D06/D06M13B1/components/formTemp/editItem.vue`（showcontent 去 delete + center 插槽自绘导入/删除）。另外，这次需求里用户说的「edit」曾被错锚到同模块的详情抽屉 drawFormEdit——模块内同姓编辑形态的指代甄别见 `lessons-and-pitfalls.md` 第三节/第五节。
+
+## 15. 编辑页骨架 / 复选框 / 子表 / 列表头样式通用规范（2026-12-19 定标，全局适用）
+
+> 「格式化 edit 页面」只能在原标准结构上改标签、校验、间距，**结构不能乱、不能自造一套布局**，否则全局样式失效、页面错位（曾返工）。
+
+### ① 编辑页标准骨架（沿用，不要改 class）
+```html
+<component-container>
+  <form_button flex a-c j-end p-r> <button-container p-a> 保存/打印/操作下拉/关闭 </button-container>
+  <div style="padding:20px">
+    <form-border form-container shandow form_info flex f-d-c :style="{height: formcontainHeight}">
+      <form-head p-r> refNo(日期+单号) + svg-icon 状态角标 + el-form.custInfo(:rules) + formTitle + el-row + el-divider
+      <form-body form f-1 style="display:flex"> elitem（明细，左） + bomitem（右，v-show 按条件） </form-body>
+      <el-form class="footFormContent"> 摘要/经办人/创建人/日期/制表/修改日期/审核 </el-form>
+    </form-border>
+  </div>
+</component-container>
+```
+- 全局样式依赖 `component-container / form_button / form-border / form_info / form-head / refNo / custInfo / form-body / footFormContent` 等 class；自造 `doc-header / form-card / panel-toolbar` 会让页面结构错乱。
+- 表尾「修改日期」绑 `modifydate`（不是 `createdate`）；选主料/货品时把 `goodsunit` 等字段一并带出，避免列表与编辑页字段不一致。
+
+### ② 多个 el-checkbox 不要各自包 el-form-item
+- 本页/全局样式有 `.el-form-item { min-width: 180px !important }`，三个复选框各包一层会被撑得很开、浪费一行。
+- 改成单个 inline flex 容器（不包 el-form-item）：
+```html
+<el-col :span="10">
+  <div style="display:flex;align-items:center;height:36px">
+    <el-checkbox v-model="formdata.blendmark" :true-label="1" :false-label="0">允许混合</el-checkbox>
+    <el-checkbox v-model="formdata.bommark" :true-label="1" :false-label="0" style="margin-left:16px">仅指定BOM生效</el-checkbox>
+    <el-checkbox v-model="formdata.enabledmark" :true-label="1" :false-label="0" style="margin-left:16px">有效</el-checkbox>
+  </div>
+</el-col>
+```
+- 三个复选框放不下 `span=5`，要给 `span=10` 左右。
+
+### ③ 编辑页下方 editItem / 子表结构
+- 与其他页面统一：根 `flex f-d-c form`（`height:100%`）→ 顶部 `el-row > el-button-group` 工具栏（添加/上移/下移/删除）→ `div.table-container.f-1.table-position` 内放 `ve-table`。
+- 不要自造 `sub-panel / panel-toolbar / panel-title` 这类面板 class；表格高度 = 组件根高度 − 工具栏 40 实测，随 resize 更新。
+- 明细工具栏已有勾选删除时，行操作列不要再重复「删除」；「修改/完成」行编辑切换也可省，未审核时单元格直接可编辑（ve-table 内置编辑 + 日期覆盖层，见 `ve-table-and-list.md` §10）。
+
+### ④ 列表头（listheader）对齐原页面
+- 结构/样式照原标准：`filter-container flex j-s`（展开态加 `ishowDetail`）、左侧搜索输入框 + append 搜索按钮 + 添加按钮、右侧 `iShowBtn` 图标顺序（列设置/刷新/导出/高级搜索箭头）、`el-collapse-transition` + `searchDetail` 浮层 + 两行 `el-col :span="6"` 高级字段。
+- 高级搜索字段要与后端 `SearchPojo` / mapper 过滤字段对齐（如单据编码 `refno`、单据标题 `billtitle`、主料编码 `itemcode`、主料名称 `itemname`、简述 `summary`、制表 `lister`）；不要保留不存在的字段（如 `groupname` 领用部门）。
+- 不需要的模式切换（如单据/明细 switch）直接去掉，别留一个无用的开关在列表头。
+

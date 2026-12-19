@@ -592,3 +592,89 @@ ul.tab-tilte { overflow: hidden; }   // 清除 li 的 float，由页签行自身
     依赖 `this.lst`（响应式），行数增减自动重算。行高 38 是 ellipsis 单行默认值；**列会自动换行的表不适用**（行高不齐，见 §6② 现象 C）。
 - **教训**：§7① 与本条是一对约束——虚拟滚动开关同时控制「容器高度算法」（§7①）与「max-height 语义」（本条）。任何一条「不要开/要开虚拟滚动」的建议都是**有前提的**，动手前先确认前提（可见性、容器形态），否则修好一个坑会精确回踩另一个。
 - **配套教训（批量删 JS 对象块）**：用 python 正则批量删除时，非贪婪匹配会被「行尾带逗号的嵌套闭合」（如 scrolling 回调的 `        },`）提前截断，留下悬空 `}` 语法错误（本次 5 个文件同时报错）——**批量改代码后必须立刻构建验证**，失败先看残留现场再修，不要盲目重跑。
+
+### ⑧ 弹性区块区的表格高度：单次 DOM 快照推不出扣除常量——**扣除量必须构建后浏览器实测校准**（2026-12-17 mf-stdweb-qms D06M08B1 实测）
+
+> 场景：编辑页表头常驻 + 区块页签弹性区（`flex: 1` 吃视口剩余）内放 BlockItemTable，ve-table 的 `max-height = 实测容器高 − 扣除量`。参考实现 `0-Web_Code\mf-vue2\mfomsweb\mf-stdweb-qms\src\views\modules\D06\D06M08B1\components\BlockItemTable.vue`（catchHight）。
+
+- **坑 1：用单次 DOM 快照推 ve-table 内部「固定差值」**。用户给的 DOM 快照（`max-height: 227; height: 215`）→ 推断「height 比 max-height 小 12 是组件常量」→ 推出扣除 80。**错**。三组实测快照对比，差值根本没有规律：
+
+  | max-height | height（内联） | 差值 | 数据状态 |
+  |---|---|---|---|
+  | 227 | 215 | -12 | 9 行，超限内部滚动 |
+  | 204 | 212 | +8 | 3 行，未超限 |
+  | 166 | 166 | 0 | 3 行，未超限 |
+
+  `ve-table-container` 的 `height`/`max-height` 内联值是组件**自己按数据/滚动状态动态计算写入**的，只可观测、不可作为推算依据。
+- **坑 2：弹性容器的基准漂移**。容器 = flex 剩余（视口剩余），两次快照容器分别 **319 / 246**（窗口状态不同）。把一次快照的容器值当稳定基准做几何推算，基准本身在漂移。
+- **结果**：推算值 -80 错误；用户浏览器手动实测 **-40** 才正确（表格底框贴容器底）。最终代码 `getBoundingClientRect().height - 40`——40 是实测校准值（工具栏 44 + 表头 40 + 缓冲的净效果），不是几何推算。
+- **根因坑（已定案）：「删除按钮变成清除内容」——补空行撑满方案的根本缺陷**（2026-12-17 最终定案）：为了消除「数据少时表格下方空白」引入 displayRows 补空行（渲染行数恒等于区块容量）。后果：ItemGroupBtns 删除**正确执行**（rows 数据层正确减少），但补空行立刻填充删除的位置——渲染行数不变、被删行变空行，**删除操作在视觉上变成「清除内容」**，且用户反复删除也看不出行数变化（反复返工的真相）。**撤销补空行**，`:table-data` 直传 rows，回归其他编辑页（D06M13B1 等 ItemGroupBtns 标准用法）的一致行为：**数据几行显示几行，删除后行数减少、下方留白——留白是标准形态，不要用补空行填充**。
+- **保留的有效修复（同轮定案）**：① 全选改原行引用（旧实现 `JSON.parse(JSON.stringify(rows))` 副本与 rows 脱钩）；② `clearSelection`（删除/清选后必经回调）补 `prepareRows()` 重排 rownum——ItemGroupBtns.deleteRows 是同引用 splice，不触发 rows 引用 watch 且组件内不重排，断号 rownum 会让后续上移/下移/删除定位错乱；③ 扣除量 -40 实测校准（见上）；④ ve-table 虚拟滚动渲染源 `virtualScrollVisibleData` 只在 tableData **引用变化**或滚动时重建（watch 无 deep）——列表页数据整组替换（新引用）所以未暴露，**同引用原位增删的页面要注意**。
+- **流程教训（同案）**：像素级参数（扣除量、行高）连续四轮「推算→构建→部署→反馈」每轮只试一个推算值，消耗四次用户验证。第一次拿到用户 DOM 时就应转入实测校准流程：给 2-3 个候选值一次试完，或请用户 F12 现场调。
+- **正确姿势**：
+  1. 这类扣除量**必须构建部署后浏览器实测校准**；静态几何推算（工具栏 44 + 表头 40 − 内部差 12 …）只能给初始候选，逐项相加必然累积误差；
+  2. 迭代收敛手段：让用户 F12 现场改 style 试值，或**一次给 2-3 个候选值**各试一次——不要每轮只给一个推算值，每轮消耗一次用户验证；
+  3. 本坑是 §9 开篇规则（「高度一律 DOM 实测，不写死扣除值」）的变体：那次是「写死扣除值跨部署形态失效」，这次是「用几何推算代替实测校准」——同一条规则的两个面。
+- **配套手法（数据不满时撑满弹性区块区）**：ve-table 无 `height` 属性、`max-height` 是上限语义（官方文档确认，数据少必贴内容），弹性区块区要求表格框底框贴到下一分组线时，用 **displayRows 补空行**：computed 里在原行后补 `{ rowKeys: 'blank-row-N', __blank: true }`，数量 `floor((tableHeight − 表头40) / 行高40) − rows.length`，ve-table 的 `table-data` 用 displayRows；**空行不进 rows、不参与保存**（collectJson 序列化原始 rows），勾选/上移/下移/删除按 rowKeys 回原数组查找天然只作用于真实行；空行内输入不生效（落在补行临时对象上）。行高估算用 40（ve-table 默认 rowHeight；DOM 量出 38.x 是含边框的均值，估小会少补一行、留一段空白）。与 ⑦ 的关系：⑦「贴合值」适合固定高度容器（表格贴内容、容器内允许留白）；本条适合弹性区块区（要求表格占满到底、空白收进表格框内部）。
+
+## 10. 单元格编辑控件 / easytable 列表样式通用规范（2026-12-19 定标，全局适用）
+
+> 凡 ve-table（easytable）列表或编辑页子表，单元格内控件的选择与样式一律按本节，不要针对某个业务模块另立写法。
+
+### ① 按数据类型选编辑方式
+| 单元格类型 | 平时显示 | 编辑方式 |
+|---|---|---|
+| 文本、数字 | 纯文本 | ve-table 内置编辑：列配 `edit: !审核只读` + `:editOption`，双击/点击出内置输入框 |
+| 日期、时间、下拉 | 纯文本（可加右缘图标角标） | **必须保留原生选择器**（el-date-picker / el-time-picker / el-select），用 §7 透明覆盖层铺满整格，点击整格程序化 focus()/click() 唤起 |
+| 状态 | `el-tag`（启用/停用、有效/失效） | 操作列文字按钮切换（停用/启用），**不用 el-switch** |
+
+- **禁止**在单元格里常驻 `el-input / el-date-picker / el-switch` 直接显示：整行会套一圈输入框盒子，与系统其它页面不一致。
+- **禁止**把日期/时间列改成 ve-table 内置文本编辑：内置编辑器只是文本框，日期选择会退化成手输日期（返工点）。
+
+### ② 日期列标准写法（纯文本 + 覆盖层选择器，参考 D91M06B1 elitem `renderDateCell`）
+```jsx
+renderDateCell: ({ row, column }, h) => {   // ⚠ 写成对象箭头属性，不要写成方法简写（见 ③）
+  var field = column.field;
+  var id = field + "_" + (row.rowKeys || row.rownum);
+  var showVal = field === "enddate" && !row[field] ? "长期" : this.fmtDay(row[field]);
+  return (
+    <div style="position:relative;height:100%;box-sizing:border-box;"
+         on-click={() => this.openCellEditor(id, "focus")}>
+      <div style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;z-index:1;">
+        <el-date-picker id={id} style="width:100%;height:100%;" size="mini" type="date"
+          value-format="yyyy-MM-dd" format="yyyy-MM-dd" value={row[field] || ""}
+          clearable={false} append-to-body={true} popper-class="rel-date-popper"
+          disabled={!!this.formdata.assessor}
+          on-input={(val) => this.onDateChange(row, field, val)} />
+      </div>
+      <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:0 16px;box-sizing:border-box;">
+        <span>{showVal}</span>
+      </div>
+      {!this.formdata.assessor ? <i class="writePacksn el-icon-date"
+        style="position:absolute;right:4px;top:50%;transform:translateY(-50%);z-index:2;pointer-events:none;font-size:13px;" /> : null}
+    </div>
+  );
+},
+```
+- `clearable={false}`、覆盖层真实尺寸、`append-to-body` + 非 scoped `popper-class` 提 z-index 等关键点见 §6④⑤⑥、§7。
+- 加载数据时先把日期字段统一规范为 `yyyy-MM-dd` 字符串（`fmtDay`），空值 null；编辑回调再 `fmtDay(val)` 回写，显示「长期」只在渲染层处理，存库/提交不写「长期」。
+- 列宽要留足（`yyyy-MM-dd` 建议 ≥ 130px），否则展示文字被裁。
+
+### ③ ve-table 内置编辑（文本/数字）注意
+- `edit` 是列定义快照属性，**不是响应式的**：审核状态（`formdata.assessor`）变化后要重新 `initTable()` 重建列，否则只读态仍可编辑、或可编辑态仍只读。
+- `editOption.cellValueChange({ row, column, changeValue })` 里 `row[field]` 已被 ve-table 写成字符串 `changeValue`，回调中做 `Number()`、重算联动（如比例 = 替代用量 ÷ 主料用量）、格式化。
+- **JSX 渲染函数的 this / h 坑（两次实测返工）**：
+  - 写成 `methods` 对象方法简写 `renderDateCell({row,column}, h) { return <div/> }` → Babel 报 `Duplicate declaration "h"`；
+  - 写成 `methods` 里的箭头属性 `renderDateCell: ({row,column}, h) => { ... }` → 箭头捕获的是模块定义时的 `this`（undefined），ve-table 调用时运行期报 `Cannot read properties of undefined (reading 'fmtDay')`；
+  - **正确做法**：在 `initTable()` 内定义局部箭头函数 `const renderDateCell = ({ row, column }, h) => { ...JSX... }`（捕获 `initTable` 的组件 `this`，同时拿到 ve-table 传入的 `h`），列里直接 `renderBodyCell: renderDateCell`；或改用 `h(...)` 手动建节点。
+- 内置编辑框紧凑样式：`.tableBox ::v-deep .ve-table .ve-table-edit-input-container .ve-table-edit-input { height:28px; line-height:24px; padding:1px 5px; font-size:12px; }`；单元格紧凑：`::v-deep .ve-table-body-td { padding:2px 4px !important; }`、`::v-deep .ve-table-body-tr { height:32px !important; }`。
+
+### ④ rowKeys 与新增行
+- `ve-table` 勾选依赖 `rowKeyFieldName="rowKeys"`，每行必须有稳定 `rowKeys`（后端行用 `id`，新增行 `new-时间戳-序号`）。
+- Vue2 数组 `push` 不触发 `watch: lst`：**新增行 push 当时就要设好 `rowKeys / rownum / priority`**，否则勾选、上移下移、删除定位异常。
+
+### ⑤ easytable 列表页
+- 单据编号/名称做成 `el-button type="text"` 点击进编辑时，**不要再额外加「操作」列**（重复入口）。
+- 表格高度一律 DOM 实测（§9），列表头结构对齐原页面见 `edit-page-layout.md` §15。
+- 子组件根宽度由父级容器控制时，注意子组件根 `width:100%` 与父级 inline style 的覆盖关系（inline style 优先；必要时去掉子根 width）。
+

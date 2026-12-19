@@ -28,14 +28,14 @@
 
 | 场景触发 | 读哪个 |
 |---|---|
-| **ve-table 列表页/单元格可编辑/列设置 SetColums/表格高度塌缩——标准样式看第 7 节，照抄即可；表格高度贴不到视口底、分页器不可见、左侧分组树高度、弹窗 max-height 空白行/跳变/溢出、抽屉/页签内容区高度、表格行少却空白或双滚动条、弹性区块表格高度校准（ve-table height 与 max-height 差值非常量）、表格补空行撑满到底——看第 9 节（高度一律 DOM 实测，不写死扣除值）；单元格内嵌下拉点击后整格上移/文字被裁——看第 8 节** | `.claude\knowledge\ve-table-and-list.md` |
+| **ve-table 列表页/单元格可编辑/列设置 SetColums/表格高度塌缩——标准样式看第 7 节，照抄即可；表格高度贴不到视口底、分页器不可见、左侧分组树高度、弹窗 max-height 空白行/跳变/溢出、抽屉/页签内容区高度、表格行少却空白或双滚动条、弹性区块表格高度校准（ve-table height 与 max-height 差值非常量）、表格补空行撑满到底——看第 9 节（高度一律 DOM 实测，不写死扣除值）；单元格内嵌下拉点击后整格上移/文字被裁——看第 8 节；单元格编辑控件分工（文本数字内置编辑、日期/时间必须保留选择器不得退化为输入框、状态用 tag 不用 el-switch）、easytable 列表与子表样式、rowKeys/JSX 坑——看第 10 节** | `.claude\knowledge\ve-table-and-list.md` |
 | **列表页要做搜索/高级搜索/常用场景——一律用后端场景搜索：`Scene` + `SearchForm` 全局组件 + `$search`/`$advancedSearch`，条件走 `scenedata`/`searchdata` 由后端 `getAllFilter()` 转 SQL；**不要自己写 el-form 拼 SearchPojo**（字段硬编码必失效），先读再动手 | `.claude\knowledge\list-page-search.md` |
 | **列表页要加「分组」功能/左侧分组树（单层或多级）——分组数据一律走通用分组 `/system/SYSM07B8/getListByModuleCode`（CiBillGroup 表按 ModuleCode 隔离），不新建域内分组表、不复用 goods 的 Mat_Group；树数据/维护弹窗 group.vue/业务表挂分组快照字段/SearchPojo 过滤，全套照抄，先读再动手（2026-12-07 用户确认）** | `.claude\knowledge\general-group-sysm07b8.md` |
 | 附件上传/预览/下载、字段级单文件反向关联附件 | `.claude\knowledge\file-upload-preview.md` |
 | 云打印 printWebBill、锐浪 Grid++Report 报文、打印次数、**模板新增字段打印空白 / 模板参数取不到值 / `[#字段#]` 占位符排查 / grf 参数块声明** | `.claude\knowledge\cloud-print.md`（参数继承看「坑⑤」） |
 | 子表打印不出来 / 只有表头没有行 / 锐浪模板表名排查 | 先读 `.claude\knowledge\cloud-print.md` 的「坑④」，再看 `cloud-print-subreport-case.md`（E09M06B1 各版本对照） |
 | E09 系列 formEdit.vue 保存子表、`getParam` | `.claude\knowledge\vue2-form-save.md` |
-| **设计/改 Vue2 编辑(edit)页表头与顶部按钮——栅格 span5 上限、日期默认 today、footer 字段、dialog 弹窗默认规格（§12）、行距坑（§11）、联想下拉必填校验（§13）、操作下拉 operate.js（§6）、列表与编辑页字段口径一致——先读再动手** | `.claude\knowledge\edit-page-layout.md` |
+| **设计/改 Vue2 编辑(edit)页表头与顶部按钮——栅格 span5 上限、日期默认 today、footer 字段、dialog 弹窗默认规格（§12）、行距坑（§11）、联想下拉必填校验（§13）、操作下拉 operate.js（§6）、列表与编辑页字段口径一致；编辑页标准骨架不能自造 class、多复选框别各包 el-form-item、下方子表结构、listheader 对齐原页面——看 §15，先读再动手** | `.claude\knowledge\edit-page-layout.md` |
 | **卡片右上角"角标"（状态斜角标）——"角标"默认指这套样式，先读再动手** | `.claude\knowledge\card-corner-badge.md` |
 | **pad 端数量输入/虚拟数字键盘（numpad）——排列固定 4 列，三种现成实现照抄，先读再动手** | `.claude\knowledge\pad-numpad-keyboard.md` |
 | **数量/金额相减出现长尾小数（0.30000000000000004）、要展示或回传"需求-已领""总投-完成-MRB"等差值、数量默认两位小数——先读再动手** | `.claude\knowledge\number-precision.md` |
