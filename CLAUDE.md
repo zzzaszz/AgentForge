@@ -231,6 +231,7 @@ mvn clean package -DskipTests
   4. **若拉取到新内容**（远端有新提交、或产生合并/冲突），**必须先向用户说明**——拉到了哪些提交、是否冲突、如何处理——确认后再 `git push`。
   5. **提交/推送不派子代理**（2026-11-18 用户确认）：git 提交、推送相关操作直接在主会话执行，不使用 repo-shipper 等子代理；其余规则（点名 add、纯中文信息、先 pull、新内容先说明）照常适用。
    6. **明确要求即执行，不逐次询问**（2026-12-11 用户确认）：用户明确说「提交」「推送」时，按上述规则连续完成 add/commit/push，不再逐次请求确认；未明确要求时仍一律不得提交或推送。
+- **后端禁止使用 MyBatis-Plus，也禁止 Mapper 接口里的注解 SQL**（2026-12-19 用户确认）：不引入 `mybatis-plus` / `mybatis-plus-boot-starter` 及依赖、`BaseMapper` / `IService` / `QueryWrapper` / MP 分页插件等；**也不要在 Mapper 接口写 `@Select/@Insert/@Update/@Delete` 注解 SQL（含 `<script>` 动态脚本），SQL 一律写到对应的 XML Mapper（resources/mapper/*.xml）**。XML 中 `<`、`>` 比较符写成 `&lt;`、`&gt;`，Mapper 方法多参数加 `@Param`。
 - **工作日志**：按周记录到 `工作日志/YYYY-MM/YYYY-MM-DD_YYYY-MM-DD.md`（周一~周日一个文件，按月一个文件夹，说明见 `工作日志/README.md`），自动记录每次工作（时间/任务/涉及/结果/耗时/tokens/费用，每天表格下方一行小字合计）。由 `.claude\hooks\work-log.js` 实现，挂在 `UserPromptSubmit` + `Stop` 两个事件上，两段式——前者暂存用户请求与 transcript 行号，后者消费并追加一行后删除暂存，因此**每个请求最多一行**。脚本用 node。注意 `Stop` 是每轮响应触发而非会话结束。
   - 用量三列靠 Stop 时回读 transcript 统计。**该 JSONL 格式为 internal、随版本变化，但此处是唯一数据源**，故解析逻辑集中在 `sumTurn()` / `scanFile()` 两个函数里；若某天这三列集体记 `-`，先怀疑 transcript 结构变了，看这两处而非全文件。已知必须处理的两点：同一 `message.id` 会拆成多行且每行带相同 `usage`（**必须去重**），子代理用量在 `<session>/subagents/*.jsonl` 而非主文件。
   - 费用单价表在 `.claude\hooks\pricing.json`（Flash / Pro 两个模型，含旧模型名别名）。**高峰/空闲分档**：高峰为北京时间周一至周五 9-12、14-18 点，空闲价 = 高峰价一半，配置里只写高峰价即自动折半；判档逐条按消息自身时间戳做，跨时段的长轮次不会被整轮一刀切。时段规则在 `peakHours` 段，改它不用动脚本。模型没配价则记 `-`。「时间」列带档位标记 `峰`/`谷`/`峰谷`（跨档），与费用列同源，二者永远一致。

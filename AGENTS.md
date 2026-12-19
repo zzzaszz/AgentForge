@@ -123,7 +123,7 @@
 
 ## 环境与构建约定
 
-包管理器、构建命令与已知跨栈锁文件的完整说明以根 `CLAUDE.md` §4 为唯一来源，本节不重复。必须记住的两条：**Vue2 用 npm、Vue3 用 pnpm，不使用 yarn、不生成第二份锁文件**；打印/单据相关后端改动必须重新编译部署后才生效。
+包管理器、构建命令与已知跨栈锁文件的完整说明以根 `CLAUDE.md` §4 为唯一来源，本节不重复。必须记住的三条：**Vue2 用 npm、Vue3 用 pnpm，不使用 yarn、不生成第二份锁文件**；打印/单据相关后端改动必须重新编译部署后才生效；**后端禁止使用 MyBatis-Plus，也禁止 Mapper 接口里的注解 SQL**（不引入 MP 依赖与 BaseMapper/IService/Wrapper/MP 分页，也不写 `@Select/@Insert/@Update/@Delete` 注解 SQL，SQL 一律放 XML Mapper；XML 中 `<`/`>` 写 `&lt;`/`&gt;`，多参数加 `@Param`）。
 
 ## Git 与工作日志
 
